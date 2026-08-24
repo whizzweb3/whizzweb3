@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Volume — Wallet Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<style>
+
+/* ─── Reset ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+/* ─── Tokens ─────────────────────────────────────────────────── */
+:root {
+  --ink:        #0a0a0f;
+  --ink-2:      #12121a;
+  --ink-3:      #1a1a26;
+  --rule:       #ffffff0f;
+  --rule-2:     #ffffff18;
+  --fog:        #ffffff22;
+  --text:       #e8e8f0;
+  --text-2:     #9090a8;
+  --text-3:     #55556a;
+  --accent:     #6af0b0;       /* mint */
+  --accent-2:   #3dd68c;
+  --accent-dim: #6af0b015;
+  --gold:       #f5c842;
+  --red:        #ff5f5f;
+  --blue:       #60a5fa;
+  --base-col:   #8b5cf6;       /* Base chain = violet */
+  --radius:     2px;
+  --font-sans:  'Syne', sans-serif;
+  --font-mono:  'DM Mono', monospace;
+}
+
+/* ─── Body ───────────────────────────────────────────────────── */
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* Ambient gradient orbs */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.orb-1 {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, #6af0b012 0%, transparent 70%);
+  top: -200px; left: -100px;
+  animation-delay: 0s;
+}
+.orb-2 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, #8b5cf608 0%, transparent 70%);
+  bottom: -150px; right: -100px;
+  animation-delay: -9s;
+}
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(40px, 30px) scale(1.1); }
+}
+
+/* Fine grain overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.6;
+}
+
+/* ─── App Shell ──────────────────────────────────────────────── */
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 24px 100px;
+}
+
+/* ─── Top Bar ────────────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 0 28px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 64px;
+  animation: slideDown 0.6s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.wordmark {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+.wordmark span {
+  color: var(--accent);
+}
+
+.live-dot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 var(--accent);
+  animation: ping 2.4s ease-in-out infinite;
+}
+
+@keyframes ping {
+  0%   { box-shadow: 0 0 0 0 rgba(106,240,176,0.6); }
+  60%  { box-shadow: 0 0 0 7px rgba(106,240,176,0); }
+  100% { box-shadow: 0 0 0 0 rgba(106,240,176,0); }
+}
+
+/* ─── Hero ───────────────────────────────────────────────────── */
+.hero {
+  margin-bottom: 56px;
+  animation: fadeUp 0.7s cubic-bezier(0.16,1,0.3,1) 0.1s both;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.hero-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.hero-title {
+  font-size: clamp(36px, 6vw, 58px);
+  font-weight: 800;
+  line-height: 1.0;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+
+.hero-title em {
+  font-style: normal;
+  color: var(--text-3);
+}
+
+.hero-sub {
+  font-size: 15px;
+  color: var(--text-2);
+  font-weight: 400;
+  max-width: 440px;
+  line-height: 1.6;
+}
+
+/* ─── Chain Tabs ─────────────────────────────────────────────── */
+.chain-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 20px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  width: fit-content;
+  animation: fadeUp 0.7s cubic-bezier(0.16,1,0.3,1) 0.2s both;
+}
+
+.tab {
+  background: transparent;
+  border: none;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 10px 22px;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab + .tab {
+  border-left: 1px solid var(--rule-2);
+}
+
+.tab:hover { color: var(--text); background: var(--rule); }
+
+.tab.active {
+  color: var(--ink);
+  background: var(--accent);
+}
+
+.tab-icon {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.eth-icon  { background: #627eea22; color: #627eea; }
+.tab.active .eth-icon  { background: #00000022; color: var(--ink); }
+.tab.active /* ─── Input ──────────────────────────────────────────────────── */
+.input-wrap {
+  animation: fadeUp 0.7s cubic-bezier(0.16,1,0.3,1) 0.25s both;
+  margin-bottom: 48px;
+}
+
+.input-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.input-field {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+  transition: border-color 0.25s, box-shadow 0.25s;
+  overflow: hidden;
+}
+
+.input-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(106,240,176,0.08);
+}
+
+.input-field.err {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(255,95,95,0.08);
+}
+
+#addr {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  padding: 14px 18px;
+  outline: none;
+  min-width: 0;
+}
+
+#addr::placeholder { color: var(--text-3); }
+
+.scan-btn {
+  background: var(--accent);
+  border: none;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 0 28px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.scan-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.scan-btn:active:not(:disabled) { transform: scale(0.98); }
+.scan-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ─── State Container ────────────────────────────────────────── */
+#stage { min-height: 80px; }
+
+/* ─── Empty / Idle ───────────────────────────────────────────── */
+.idle {
+  text-align: center;
+  padding: 80px 0;
+  animation: fadeUp 0.5s ease both;
+}
+
+.idle-glyph {
+  font-size: 32px;
+  margin-bottom: 16px;
+  opacity: 0.15;
+}
+
+.idle-text {
+  font-size: 14px;
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+/* ─── Loading ────────────────────────────────────────────────── */
+.loading {
+  padding: 80px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  animation: fadeUp 0.4s ease both;
+}
+
+.spinner {
+  width: 36px; height: 36px;
+  border: 1.5px solid var(--rule-2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-label {
+  font-size: 13px;
+  color: var(--text-3);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.loading-steps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.step {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  opacity: 0;
+  animation: stepIn 0.4s ease forwards;
+}
+.step:nth-child(1) { animation-delay: 0.3s; }
+.step:nth-child(2) { animation-delay: 1.1s; }
+.step:nth-child(3) { animation-delay: 2.0s; }
+
+@keyframes stepIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 0.5; transform: none; }
+}
+
+/* ─── Error ──────────────────────────────────────────────────── */
+.error-box {
+  border: 1px solid rgba(255,95,95,0.2);
+  border-radius: var(--radius);
+  background: rgba(255,95,95,0.04);
+  padding: 20px 24px;
+  animation: fadeUp 0.4s ease both;
+}
+
+.error-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--red);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.error-msg { font-size: 13px; color: var(--text-2); line-height: 1.6; }
+
+/* ─── Results ────────────────────────────────────────────────── */
+.results { animation: fadeUp 0.5s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* Wallet bar */
+.wbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+
+.wbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+.chain-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 100px;
+  flex-shrink: 0;
+}
+
+.chain-pill.eth  { background: #627eea18; color: #627eea; border: 1px solid #627eea30; }
+.wbar-addr {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  word-break: break-all;
+  min-width: 0;
+}
+
+.wbar-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+.ghost-btn {
+  background: transparent;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 0.04em;
+}
+
+.ghost-btn:hover { border-color: var(--text-3); color: var(--text); }
+.ghost-btn.ok    { border-color: var(--accent); color: var(--accent); }
+
+/* ─── Metric Grid ────────────────────────────────────────────── */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.metrics-row2 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.mcard {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ink-2);
+  padding: 22px 20px 18px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.mcard::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+}
+
+.mcard.c-green::after  { background: linear-gradient(90deg, var(--accent), transparent); }
+.mcard.c-gold::after   { background: linear-gradient(90deg, var(--gold), transparent); }
+.mcard.c-red::after    { background: linear-gradient(90deg, var(--red), transparent); }
+.mcard.c-blue::after   { background: linear-gradient(90deg, var(--blue), transparent); }
+.mcard.c-violet::after { background: linear-gradient(90deg, var(--base-col), transparent); }
+.mcard.c-fog::after    { background: linear-gradient(90deg, var(--text-3), transparent); }
+
+.mcard:hover { border-color: var(--rule-2); }
+
+.mcard-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.mcard-primary {
+  font-size: clamp(18px, 2.8vw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcard.c-green  .mcard-primary { color: var(--accent); }
+.mcard.c-gold   .mcard-primary { color: var(--gold); }
+.mcard.c-red    .mcard-primary { color: var(--red); }
+.mcard.c-blue   .mcard-primary { color: var(--blue); }
+.mcard.c-violet .mcard-primary { color: #a78bfa; }
+.mcard.c-fog    .mcard-primary { color: var(--text); }
+
+.mcard-secondary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 300;
+}
+
+/* Count-up animation */
+.counting { animation: countPop 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes countPop {
+  from { transform: scale(0.92); opacity: 0.4; }
+  to   { transform: none; opacity: 1; }
+}
+
+/* ─── Detail Table ───────────────────────────────────────────── */
+.dtable {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.dtable-head {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.drow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--rule);
+  gap: 16px;
+  transition: background 0.15s;
+}
+
+.drow:last-child { border-bottom: none; }
+.drow:hover { background: var(--rule); }
+
+.dkey {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  flex-shrink: 0;
+  letter-spacing: 0.04em;
+}
+
+.dval {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+  word-break: break-all;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tx-link {
+  color: var(--blue);
+  text-decoration: none;
+  transition: color 0.15s;
+  font-size: 11px;
+}
+.tx-link:hover { color: var(--text); }
+
+/* ─── Footer ─────────────────────────────────────────────────── */
+.footer {
+  margin-top: 80px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+}
+
+.footer-links {
+  display: flex;
+  gap: 18px;
+}
+
+.footer-links a {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.footer-links a:hover { color: var(--text); }
+
+/* ─── Card stagger animation ─────────────────────────────────── */
+.mcard { opacity: 0; animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) forwards; }
+.mcard:nth-child(1) { animation-delay: 0.05s; }
+.mcard:nth-child(2) { animation-delay: 0.10s; }
+.mcard:nth-child(3) { animation-delay: 0.15s; }
+.mcard:nth-child(4) { animation-delay: 0.20s; }
+.mcard:nth-child(5) { animation-delay: 0.25s; }
+.mcard:nth-child(6) { animation-delay: 0.30s; }
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.dtable { opacity: 0; animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) 0.35s forwards; }
+.wbar   { opacity: 0; animation: cardIn 0.4s cubic-bezier(0.16,1,0.3,1) 0.0s  forwards; }
+
+/* ─── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .metrics, .metrics-row2 { grid-template-columns: 1fr 1fr; }
+  .hero-title { font-size: 32px; }
+  .input-field { flex-direction: column; }
+  .scan-btn { padding: 14px; width: 100%; }
+  .topbar { margin-bottom: 40px; }
+}
+
+@media (max-width: 400px) {
+  .metrics, .metrics-row2 { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="shell">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="wordmark">Vol<span>ume</span></div>
+    <div class="live-dot">
+      <div class="dot"></div>
+      Onchain Analytics
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <p class="hero-eyebrow">Wallet Volume Checker</p>
+    <h1 class="hero-title">Trace every<br><em>wei</em> moved.</h1>
+    <p class="hero-sub">Paste any EVM wallet to see total transfer volume, inbound, outbound, and USD value at current prices.</p>
+  </section>
+
+  <!-- Chain selector -->
+  <div class="chain-tabs">
+    <button class="tab active" data-chain="ethereum" onclick="setChain('ethereum')">
+      <span class="tab-icon eth-icon">Ξ</span>
+      Ethereum
+    </button>
+  </div>
+
+  <!-- Input -->
+  <div class="input-wrap">
+    <label class="input-label" for="addr">Wallet address</label>
+    <div class="input-field" id="input-field">
+      <input
+        id="addr"
+        type="text"
+        placeholder="0x…"
+        autocomplete="off"
+        spellcheck="false"
+        oninput="onInput()"
+        onkeydown="if(event.key==='Enter') go()"
+      />
+      <button class="scan-btn" id="scan-btn" onclick="go()">Scan →</button>
+    </div>
+</div>
+
+  <!-- Dynamic stage -->
+  <div id="stage">
+    <div class="idle">
+      <div class="idle-glyph">◎</div>
+      <div class="idle-text">Enter a wallet address to begin</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span class="footer-text">Volume · Onchain analytics · 2025</span>
+    <div class="footer-links">
+      <a href="https://etherscan.io" target="_blank">Etherscan</a>
+      <a href="https://docs.etherscan.io/v2-migration" target="_blank">API v2</a>
+    </div>
+  </footer>
+
+</div><!-- /shell -->
+
+<script>
+/* ═══════════════════════════════════════════════════
+   CHAIN CONFIG
+   V2 API: single endpoint, chainid param selects network
+   ═══════════════════════════════════════════════════ */
+const CHAINS = {
+  ethereum: {
+    name:     'Ethereum',
+    symbol:   'ETH',
+    decimals: 18,
+    api:      'https://api.etherscan.io/v2/api',
+    chainId:  1,
+    explorer: 'https://etherscan.io',
+    pill:     'eth',
+    coingeckoId: 'ethereum',
+  },
+};
+
+/* ── State ─────────────────────────────────────────── */
+let chain  = 'ethereum';
+let apiKey = '';
+let ethUsd = null;
+
+/* ── Boot ──────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  apiKey = 'TYQUZ2RH8G7Q1MMM42M2FDIB82UASCKUQZ';
+  fetchEthPrice();
+});
+
+/* ═══════════════════════════════════════════════════════
+   PRICING
+   ETH price: CoinGecko /simple/price
+   Token prices: CoinGecko /simple/token_price/ethereum
+     — batched in chunks of 30 (free tier limit)
+     — stablecoins hardcoded to $1 as fallback if API
+       rate-limits or misses them
+   ═══════════════════════════════════════════════════════ */
+
+// Known stablecoins — always $1 even if CoinGecko misses them
+const STABLECOIN_CONTRACTS = new Set([
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', // USDC
+  '0xdac17f958d2ee523a2206206994597c13d831ec7', // USDT
+  '0x6b175474e89094c44da98b954eedeac495271d0f', // DAI
+  '0x4fabb145d64652a948d72533023f6e7a623c7c53', // BUSD
+  '0x8e870d67f660d95d5be530380d0ec0bd388289e1', // PAX
+  '0x0000000000085d4780b73119b644ae5ecd22b376', // TUSD
+]);
+
+async function fetchEthPrice() {
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd');
+    const d = await r.json();
+    ethUsd = d?.ethereum?.usd || null;
+  } catch (_) { ethUsd = null; }
+}
+
+async function fetchTokenPrices(contractAddresses) {
+  const prices = {};
+
+  // Pre-seed stablecoins at $1
+  for (const addr of contractAddresses) {
+    if (STABLECOIN_CONTRACTS.has(addr)) prices[addr] = 1.0;
+  }
+
+  // Remaining non-stablecoins need CoinGecko lookup
+  const needPricing = contractAddresses.filter(a => !prices[a]);
+  if (!needPricing.length) return prices;
+
+  // Batch into chunks of 30
+  const chunks = [];
+  for (let i = 0; i < needPricing.length; i += 30)
+    chunks.push(needPricing.slice(i, i + 30));
+
+  await Promise.all(chunks.map(async (chunk) => {
+    try {
+      const url = `https://api.coingecko.com/api/v3/simple/token_price/ethereum`
+        + `?contract_addresses=${chunk.join(',')}&vs_currencies=usd`;
+      const r = await fetch(url);
+      const d = await r.json();
+      for (const [addr, val] of Object.entries(d)) {
+        if (val?.usd) prices[addr.toLowerCase()] = val.usd;
+      }
+    } catch (_) {}
+  }));
+
+  return prices;
+}
+
+/* ── Formatting ─────────────────────────────────────── */
+function fmtUsd(n) {
+  if (n == null || isNaN(n) || n === 0) return '$0';
+  if (n >= 1_000_000_000) return '$' + (n / 1_000_000_000).toFixed(2) + 'B';
+  if (n >= 1_000_000)     return '$' + (n / 1_000_000).toFixed(2) + 'M';
+  if (n >= 1_000)         return '$' + n.toLocaleString('en', { maximumFractionDigits: 0 });
+  return '$' + n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtUsdOrNull(n) {
+  if (!n || isNaN(n)) return null;
+  return fmtUsd(n);
+}
+
+function fmtAmt(n, symbol) {
+  if (n === 0) return `0 ${symbol}`;
+  let s;
+  if (n >= 1_000_000)  s = (n / 1_000_000).toFixed(2)  + 'M';
+  else if (n >= 1_000) s = (n / 1_000).toFixed(2)       + 'K';
+  else if (n >= 1)     s = n.toLocaleString('en', { maximumFractionDigits: 4 });
+  else                 s = n.toLocaleString('en', { maximumFractionDigits: 6 });
+  return `${s} ${symbol}`;
+}
+
+function fmtEth(n) {
+  if (n === 0) return '0 ETH';
+  if (n >= 1000) return n.toLocaleString('en', { maximumFractionDigits: 2 }) + ' ETH';
+  if (n >= 1)    return n.toLocaleString('en', { maximumFractionDigits: 4 }) + ' ETH';
+  return n.toLocaleString('en', { maximumFractionDigits: 6 }) + ' ETH';
+}
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  return new Date(parseInt(ts) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+}
+
+function shortHash(h) {
+  return h ? h.slice(0, 8) + '…' + h.slice(-6) : '—';
+}
+
+/* ── Chain selector / validation ───────────────────── */
+function setChain(c) {
+  chain = c;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-chain="${c}"]`).classList.add('active');
+}
+
+const isAddr = a => /^(0x)?[0-9a-fA-F]{40}$/.test(a.trim());
+
+function onInput() {
+  const v = document.getElementById('addr').value.trim();
+  document.getElementById('input-field').classList.toggle('err', v.length > 0 && !isAddr(v));
+}
+
+function norm(a) {
+  a = a.trim();
+  return a.startsWith('0x') ? a.toLowerCase() : ('0x' + a).toLowerCase();
+}
+
+const stage    = () => document.getElementById('stage');
+const setStage = html => { stage().innerHTML = html; };
+
+/* ═══════════════════════════════════════════════════════
+   FETCH LAYER — three Etherscan V2 endpoints
+   
+   txlist        normal ETH transfers (user-initiated)
+   txlistinternal internal ETH transfers (contract-to-wallet,
+                  e.g. DeFi payouts, contract refunds)
+   tokentx       ERC-20 Transfer events (all tokens)
+   
+   All run in parallel. Each returns [] on "no results"
+   rather than throwing — wallet may have activity in
+   only one or two of the three categories.
+   ═══════════════════════════════════════════════════════ */
+async function etherscanFetch(action, address) {
+  const cfg = CHAINS[chain];
+  const key = apiKey || 'YourApiKeyToken';
+  const url = `${cfg.api}?chainid=${cfg.chainId}&module=account&action=${action}`
+    + `&address=${address}`
+    + `&startblock=0&endblock=99999999`
+    + `&page=1&offset=10000`
+    + `&sort=asc`
+    + `&apikey=${key}`;
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Network error: HTTP ${res.status}`);
+  const data = await res.json();
+
+  if (data.status === '0' && data.message === 'NOTOK') {
+    const m = data.result || '';
+    if (m.includes('Invalid API Key')) throw new Error('Invalid API key.');
+    if (m.includes('rate limit'))      throw new Error('Rate limit hit — wait a moment and retry.');
+    if (m.includes('No transactions')) return []; // not an error
+    throw new Error(m || 'API error');
+  }
+
+  return Array.isArray(data.result) ? data.result : [];
+}
+
+/* ═══════════════════════════════════════════════════════
+   VOLUME CALCULATION
+   
+   ETH NORMAL (txlist):
+     INCOMING: tx.to === wallet, not failed
+     OUTGOING: tx.from === wallet, not failed
+   
+   ETH INTERNAL (txlistinternal):
+     Same logic — these are ETH moved by contracts
+     e.g. Uniswap returning ETH, Aave liquidations
+     isError field also present, same exclusion rule
+   
+   ERC-20 (tokentx):
+     Each event: contractAddress, value, tokenDecimal
+     humanAmt = value / 10^tokenDecimal
+     ALL tokens shown — no cap on count
+     Sorted: stablecoins first (USDC/USDT/DAI/WETH),
+     then by USD volume descending
+     Unpriced tokens shown with raw amounts only
+   
+   TOTAL VOLUME USD:
+     = (ETH normal in+out × ethUsd)
+     + (ETH internal in+out × ethUsd)
+     + (all priced ERC-20 in+out × tokenPrice)
+   ═══════════════════════════════════════════════════════ */
+
+// Priority tokens shown first in the table regardless of volume
+const PRIORITY_SYMBOLS = new Set(['USDC','USDT','DAI','WETH','WBTC','BUSD','STETH','CBETH']);
+
+function calcEthFlow(txns, address) {
+  // Works for both normal and internal tx arrays
+  const addr = address.toLowerCase();
+  let inWei = 0n, outWei = 0n, count = 0;
+  let firstTx = null, lastTx = null;
+
+  for (const tx of txns) {
+    count++;
+    if (!firstTx) firstTx = tx;
+    lastTx = tx;
+    if (tx.isError === '1') continue;
+
+    const val  = BigInt(tx.value || '0');
+    const from = (tx.from || '').toLowerCase();
+    const to   = (tx.to   || '').toLowerCase();
+
+    if (from === addr) outWei += val;
+    if (to === addr && from !== addr) inWei += val;
+  }
+
+  return {
+    count,
+    inEth:  Number(inWei)  / 1e18,
+    outEth: Number(outWei) / 1e18,
+    firstTx,
+    lastTx,
+  };
+}
+
+function calcTokenFlow(tokenTxns, address, tokenPrices) {
+  const addr = address.toLowerCase();
+
+  // Map: contractAddress → token data accumulator
+  const tokenMap = new Map();
+
+  let totalInUsd  = 0;
+  let totalOutUsd = 0;
+  let txCount     = 0;
+  let unpricedSymbols = new Set();
+
+  for (const tx of tokenTxns) {
+    txCount++;
+    const from     = (tx.from || '').toLowerCase();
+    const to       = (tx.to   || '').toLowerCase();
+    const contract = (tx.contractAddress || '').toLowerCase();
+    const symbol   = (tx.tokenSymbol || '???').trim();
+    const name     = (tx.tokenName   || symbol).trim();
+    const decimals = Math.max(0, Math.min(36, parseInt(tx.tokenDecimal || '18')));
+    const rawVal   = BigInt(tx.value || '0');
+    const amount   = Number(rawVal) / Math.pow(10, decimals);
+    const price    = tokenPrices[contract] ?? null;
+
+    const isOut = from === addr;
+    const isIn  = to === addr && !isOut;
+    if (!isIn && !isOut) continue; // irrelevant transfer
+
+    if (!tokenMap.has(contract)) {
+      tokenMap.set(contract, {
+        symbol, name, contract,
+        inAmt: 0, outAmt: 0,
+        inUsd: 0, outUsd: 0,
+        txCount: 0,
+        price,
+        isPriority: PRIORITY_SYMBOLS.has(symbol.toUpperCase()),
+      });
+    }
+
+    const t = tokenMap.get(contract);
+    t.txCount++;
+
+    if (isIn)  { t.inAmt  += amount; }
+    if (isOut) { t.outAmt += amount; }
+
+    if (price !== null) {
+      const usd = amount * price;
+      if (isIn)  { t.inUsd  += usd; totalInUsd  += usd; }
+      if (isOut) { t.outUsd += usd; totalOutUsd += usd; }
+    } else {
+      unpricedSymbols.add(symbol);
+    }
+  }
+
+  // Build sorted list:
+  // 1. Priority tokens (USDC, USDT, DAI, WETH…) by USD volume desc
+  // 2. Other priced tokens by USD volume desc
+  // 3. Unpriced tokens by tx count desc
+  const all = Array.from(tokenMap.values()).map(t => ({
+    ...t,
+    totalUsd: t.inUsd + t.outUsd,
+    totalAmt: t.inAmt + t.outAmt,
+  }));
+
+  const priority = all.filter(t => t.isPriority).sort((a,b) => b.totalUsd - a.totalUsd);
+  const priced   = all.filter(t => !t.isPriority && t.price !== null).sort((a,b) => b.totalUsd - a.totalUsd);
+  const unpriced = all.filter(t => t.price === null).sort((a,b) => b.txCount - a.txCount);
+
+  const tokenList = [...priority, ...priced, ...unpriced];
+
+  return {
+    txCount,
+    totalInUsd,
+    totalOutUsd,
+    tokenList,       // ALL tokens — no cap
+    unpricedCount: unpriced.length,
+    unpricedSymbols: [...unpricedSymbols].slice(0, 8),
+  };
+}
+
+/* ── Count-up animation ─────────────────────────────── */
+function countUp(el, target, isCurrency = true, duration = 900) {
+  const start = performance.now();
+  const tick  = (now) => {
+    const p   = Math.min((now - start) / duration, 1);
+    const val = target * (1 - Math.pow(1 - p, 3));
+    el.textContent = isCurrency ? fmtUsd(val) : fmtEth(val);
+    if (p < 1) requestAnimationFrame(tick);
+    else el.textContent = isCurrency ? fmtUsd(target) : fmtEth(target);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ── Render ─────────────────────────────────────────── */
+function renderResults(address, normalEth, internalEth, tokenData) {
+  const cfg = CHAINS[chain];
+
+  // Combine normal + internal ETH
+  const ethInEth  = normalEth.inEth  + internalEth.inEth;
+  const ethOutEth = normalEth.outEth + internalEth.outEth;
+  const ethInUsd  = ethUsd ? ethInEth  * ethUsd : 0;
+  const ethOutUsd = ethUsd ? ethOutEth * ethUsd : 0;
+
+  // Grand totals
+  const totalInUsd  = ethInUsd  + tokenData.totalInUsd;
+  const totalOutUsd = ethOutUsd + tokenData.totalOutUsd;
+  const totalVolUsd = totalInUsd + totalOutUsd;
+
+  // Timeline — use whichever source has the earliest tx
+  const allFirstTxs = [normalEth.firstTx, internalEth.firstTx].filter(Boolean);
+  const allLastTxs  = [normalEth.lastTx,  internalEth.lastTx ].filter(Boolean);
+  const firstTx = allFirstTxs.sort((a,b) => parseInt(a.timeStamp)-parseInt(b.timeStamp))[0];
+  const lastTx  = allLastTxs.sort( (a,b) => parseInt(b.timeStamp)-parseInt(a.timeStamp))[0];
+  const activeDays = firstTx && lastTx
+    ? Math.max(1, Math.ceil((parseInt(lastTx.timeStamp) - parseInt(firstTx.timeStamp)) / 86400))
+    : 0;
+
+  const totalTxns = normalEth.count + internalEth.count + tokenData.txCount;
+
+  // Token table rows — ALL tokens
+  const tokenRows = tokenData.tokenList.map((t, i) => {
+    const isPrio = t.isPriority;
+    const hasUsd = t.price !== null;
+    const badge  = isPrio
+      ? `<span style="font-size:9px;background:rgba(106,240,176,0.12);color:var(--accent);padding:2px 6px;border-radius:2px;margin-left:6px;">${t.symbol}</span>`
+      : `<span style="font-size:9px;color:var(--text-3);margin-left:6px;">${t.symbol}</span>`;
+
+    return `
+    <div class="drow token-row" style="${i % 2 === 0 ? '' : 'background:rgba(255,255,255,0.015);'}">
+      <span class="dkey" style="display:flex;align-items:center;gap:0;min-width:120px;">
+        <span style="color:var(--text-2);font-size:12px;">${t.name.length > 18 ? t.name.slice(0,18)+'…' : t.name}</span>
+        ${badge}
+      </span>
+      <span class="dval" style="flex-direction:column;align-items:flex-end;gap:3px;">
+        ${hasUsd ? `
+          <span style="font-size:12px;">
+            <span style="color:var(--accent);">${fmtUsd(t.inUsd)}</span>
+            <span style="color:var(--text-3);margin:0 4px;">in</span>
+            <span style="color:var(--red);">${fmtUsd(t.outUsd)}</span>
+            <span style="color:var(--text-3);margin:0 4px;">out</span>
+          </span>
+          <span style="font-size:10px;color:var(--text-3);">
+            ${fmtAmt(t.inAmt, t.symbol)} in · ${fmtAmt(t.outAmt, t.symbol)} out · ${t.txCount} txns
+          </span>
+        ` : `
+          <span style="font-size:12px;color:var(--text-3);">no price data</span>
+          <span style="font-size:10px;color:var(--text-3);">
+            ${fmtAmt(t.inAmt, t.symbol)} in · ${fmtAmt(t.outAmt, t.symbol)} out · ${t.txCount} txns
+          </span>
+        `}
+      </span>
+    </div>`;
+  }).join('');
+
+  setStage(`
+  <div class="results">
+
+    <!-- Wallet bar -->
+    <div class="wbar">
+      <div class="wbar-left">
+        <span class="chain-pill eth">${cfg.name}</span>
+        <span class="wbar-addr">${address}</span>
+      </div>
+      <div class="wbar-actions">
+        <button class="ghost-btn" id="copy-btn" onclick="copyAddr('${address}')">Copy</button>
+        <a class="ghost-btn" href="${cfg.explorer}/address/${address}" target="_blank">Explorer ↗</a>
+      </div>
+    </div>
+
+    <!-- Row 1: USD headline numbers -->
+    <div class="metrics">
+      <div class="mcard c-green">
+        <div class="mcard-label">Total Volume</div>
+        <div class="mcard-primary" id="anim-vol">—</div>
+        <div class="mcard-secondary">ETH + internal + tokens</div>
+      </div>
+      <div class="mcard c-gold">
+        <div class="mcard-label">Total Received</div>
+        <div class="mcard-primary" id="anim-in">—</div>
+        <div class="mcard-secondary">all inbound USD</div>
+      </div>
+      <div class="mcard c-red">
+        <div class="mcard-label">Total Sent</div>
+        <div class="mcard-primary" id="anim-out">—</div>
+        <div class="mcard-secondary">all outbound USD</div>
+      </div>
+    </div>
+
+    <!-- Row 2: supporting stats -->
+    <div class="metrics-row2">
+      <div class="mcard c-blue">
+        <div class="mcard-label">Transactions</div>
+        <div class="mcard-primary">${totalTxns.toLocaleString()}</div>
+        <div class="mcard-secondary">${normalEth.count} normal · ${internalEth.count} internal · ${tokenData.txCount} token</div>
+      </div>
+      <div class="mcard c-violet">
+        <div class="mcard-label">ETH Volume</div>
+        <div class="mcard-primary" id="anim-eth">—</div>
+        <div class="mcard-secondary">${ethUsd ? fmtUsd(ethInUsd + ethOutUsd) + ' USD' : 'normal + internal'}</div>
+      </div>
+      <div class="mcard c-fog">
+        <div class="mcard-label">Active</div>
+        <div class="mcard-primary">${activeDays ? activeDays.toLocaleString() + 'd' : '—'}</div>
+        <div class="mcard-secondary">${fmtDate(firstTx?.timeStamp).slice(0,10)} → now</div>
+      </div>
+    </div>
+
+    <!-- ETH breakdown -->
+    <div class="dtable">
+      <div class="dtable-head">ETH Flow</div>
+      <div class="drow">
+        <span class="dkey">Normal — received</span>
+        <span class="dval">${fmtEth(normalEth.inEth)}${ethUsd ? ' · <span style="color:var(--accent)">' + fmtUsd(normalEth.inEth * ethUsd) + '</span>' : ''}</span>
+      </div>
+      <div class="drow">
+        <span class="dkey">Normal — sent</span>
+        <span class="dval">${fmtEth(normalEth.outEth)}${ethUsd ? ' · <span style="color:var(--red)">' + fmtUsd(normalEth.outEth * ethUsd) + '</span>' : ''}</span>
+      </div>
+      <div class="drow">
+        <span class="dkey">Internal — received</span>
+        <span class="dval">${fmtEth(internalEth.inEth)}${ethUsd ? ' · <span style="color:var(--accent)">' + fmtUsd(internalEth.inEth * ethUsd) + '</span>' : ''}</span>
+      </div>
+      <div class="drow">
+        <span class="dkey">Internal — sent</span>
+        <span class="dval">${fmtEth(internalEth.outEth)}${ethUsd ? ' · <span style="color:var(--red)">' + fmtUsd(internalEth.outEth * ethUsd) + '</span>' : ''}</span>
+      </div>
+      <div class="drow">
+        <span class="dkey">First TX</span>
+        <span class="dval">${fmtDate(firstTx?.timeStamp)}
+          ${firstTx?.hash ? ` · <a class="tx-link" href="${cfg.explorer}/tx/${firstTx.hash}" target="_blank">${shortHash(firstTx.hash)} ↗</a>` : ''}
+        </span>
+      </div>
+      <div class="drow">
+        <span class="dkey">Latest TX</span>
+        <span class="dval">${fmtDate(lastTx?.timeStamp)}</span>
+      </div>
+      ${ethUsd ? `
+      <div class="drow">
+        <span class="dkey">ETH price used</span>
+        <span class="dval">$${ethUsd.toLocaleString('en', { maximumFractionDigits: 2 })}</span>
+      </div>` : ''}
+    </div>
+
+    <!-- All token flows -->
+    ${tokenData.tokenList.length > 0 ? `
+    <div class="dtable" style="margin-top:12px;">
+      <div class="dtable-head" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>Token Flows — all ${tokenData.tokenList.length} token${tokenData.tokenList.length !== 1 ? 's' : ''}</span>
+        ${tokenData.unpricedCount > 0
+          ? `<span style="font-size:10px;color:var(--text-3);font-weight:400;">${tokenData.unpricedCount} unpriced (raw amounts shown)</span>`
+          : ''}
+      </div>
+      ${tokenRows}
+    </div>` : `
+    <div class="dtable" style="margin-top:12px;">
+      <div class="dtable-head">Token Flows</div>
+      <div class="drow"><span class="dkey" style="color:var(--text-3);">No ERC-20 token transfers found</span></div>
+    </div>`}
+
+  </div>
+  `);
+
+  // Animate headline numbers
+  requestAnimationFrame(() => {
+    const v = document.getElementById('anim-vol');
+    const i = document.getElementById('anim-in');
+    const o = document.getElementById('anim-out');
+    const e = document.getElementById('anim-eth');
+    if (v) countUp(v, totalVolUsd,        true,  1100);
+    if (i) countUp(i, totalInUsd,         true,  900);
+    if (o) countUp(o, totalOutUsd,        true,  900);
+    if (e) countUp(e, ethInEth + ethOutEth, false, 800);
+  });
+}
+
+/* ── Copy ───────────────────────────────────────────── */
+function copyAddr(addr) {
+  navigator.clipboard.writeText(addr).then(() => {
+    const btn = document.getElementById('copy-btn');
+    if (!btn) return;
+    btn.textContent = 'Copied ✓';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1800);
+  });
+}
+
+/* ── Main ──────────────────────────────────────────── */
+async function go() {
+  const raw = document.getElementById('addr').value.trim();
+  if (!isAddr(raw)) {
+    document.getElementById('input-field').classList.add('err');
+    setStage(`<div class="error-box"><div class="error-label">Invalid address</div><div class="error-msg">Enter a valid 42-character EVM address (0x…).</div></div>`);
+    return;
+  }
+
+  const address = norm(raw);
+  document.getElementById('scan-btn').disabled = true;
+
+  setStage(`
+    <div class="loading">
+      <div class="spinner"></div>
+      <div class="loading-steps">
+        <div class="step">→ fetching normal ETH transactions</div>
+        <div class="step">→ fetching internal ETH transfers</div>
+        <div class="step">→ fetching all ERC-20 token transfers</div>
+      </div>
+    </div>
+  `);
+
+  try {
+    // Step 1: all three data sources + ETH price in parallel
+    const [normalTxns, internalTxns, tokenTxns] = await Promise.all([
+      etherscanFetch('txlist',         address),
+      etherscanFetch('txlistinternal', address),
+      etherscanFetch('tokentx',        address),
+      fetchEthPrice(),
+    ]);
+
+    if (!normalTxns.length && !internalTxns.length && !tokenTxns.length) {
+      setStage(`<div class="idle"><div class="idle-glyph">◌</div><div class="idle-text">No activity found for this wallet on ${CHAINS[chain].name}</div></div>`);
+      return;
+    }
+
+    // Step 2: collect all unique token contracts
+    const contracts = [...new Set(
+      tokenTxns.map(t => (t.contractAddress || '').toLowerCase()).filter(Boolean)
+    )];
+
+    // Step 3: batch price all tokens
+    const tokenPrices = await fetchTokenPrices(contracts);
+
+    // Step 4: calculate
+    const normalEth   = calcEthFlow(normalTxns,   address);
+    const internalEth = calcEthFlow(internalTxns, address);
+    const tokenData   = calcTokenFlow(tokenTxns,  address, tokenPrices);
+
+    renderResults(address, normalEth, internalEth, tokenData);
+
+  } catch (err) {
+    setStage(`<div class="error-box"><div class="error-label">Error</div><div class="error-msg">${err.message}</div></div>`);
+    console.error('[Volume]', err);
+  } finally {
+    document.getElementById('scan-btn').disabled = false;
+  }
+}
+</script>
+</body>
+</html>
