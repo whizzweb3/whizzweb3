@@ -6,6 +6,8 @@ import "@fontsource/space-grotesk/600.css";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { PreviewBanner } from "@/components/PreviewNotice";
+import { isPreview } from "@/lib/preview";
 
 export const metadata: Metadata = {
   title: "ZKmall — Gas-sponsored, encrypted transaction relay",
@@ -17,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={GeistSans.variable}>
       <body>
+        {isPreview && <PreviewBanner />}
         <Nav />
         <main>{children}</main>
         <Footer />

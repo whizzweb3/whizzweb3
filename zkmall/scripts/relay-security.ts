@@ -64,7 +64,7 @@ async function main() {
     const iv = b64decode(env1.iv); iv[0] ^= 0xff;
     await expectCode("tampered IV", "decryption_failed", () => go({ ...env1, iv: b64encode(iv) }));
   }
-  await expectCode("envelope bound to another chain (AAD)", "decryption_failed", async () => go(await seal(await signed(), envelopeAad(1339, settlement))));
+  await expectCode("envelope bound to another chain (AAD)", "decryption_failed", async () => go(await seal(await signed(), envelopeAad(99901, settlement))));
   await expectCode("envelope bound to another contract (AAD)", "decryption_failed", async () => go(await seal(await signed(), envelopeAad(chainId, token))));
   {
     const other = await import("../lib/crypto").then((m) => m.generateRelayKeyPair());

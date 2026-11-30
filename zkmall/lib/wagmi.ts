@@ -4,7 +4,7 @@ import { appChain, isLocalChain } from "./chains";
 
 // Anvil's well-known dev accounts #1 and #2. Signing is performed by the local Anvil node,
 // which holds these public test keys. Enabled only for local chain 31337 and when explicitly flagged.
-const ANVIL_TEST_ACCOUNTS = ["0x70997970C51812dc3A010C7d01b50e0d17dc79C8", "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"] as const;
+const ANVIL_TEST_ACCOUNTS = (process.env.NEXT_PUBLIC_ANVIL_TEST_ACCOUNTS ?? "").split(",").filter(Boolean) as `0x${string}`[];
 export const testWalletsEnabled = isLocalChain && process.env.NEXT_PUBLIC_ENABLE_ANVIL_TEST_WALLETS === "true";
 
 export const wagmiConfig = createConfig({
@@ -14,7 +14,7 @@ export const wagmiConfig = createConfig({
     injected(),
     ...(testWalletsEnabled
       ? ANVIL_TEST_ACCOUNTS.map((a, i) => {
-          const c = mock({ accounts: [a], features: { reconnect: true } });
+          const c = mock({ accounts: [a] as [`0x${string}`], features: { reconnect: true } });
           return (cfg: any) => ({ ...c(cfg), id: `anvil-${i}`, name: `Anvil test wallet ${i === 0 ? "A" : "B"}` });
         })
       : []),

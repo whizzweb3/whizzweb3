@@ -9,3 +9,4 @@ broadcast
 .next-dev.log
 *.tsbuildinfo
 next-env.d.ts
+out

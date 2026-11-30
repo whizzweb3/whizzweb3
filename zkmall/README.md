@@ -72,11 +72,24 @@ Latest results and transaction hashes: [`docs/VERIFICATION.md`](docs/VERIFICATIO
 
 See `.env.example`. Secrets (`RELAYER_PRIVATE_KEY`, `RELAY_ENC_PRIVATE_KEY`) are server-only and never use the `NEXT_PUBLIC_` prefix. Sponsorship policy: `MAX_GAS_PER_TX`, `MAX_GAS_PRICE_WEI`, `DAILY_GAS_BUDGET_WEI`, `MAX_INTENTS_PER_SIGNER_PER_HOUR`, per-token `maxTransfer`, optional `RELAY_ALLOWED_SIGNERS` allowlist for controlled testing.
 
-## Elysium
+## Elysium (Kinetiq, HYPE)
 
-From the ethereum-lists chain registry (`lib/chains.ts`): mainnet chain ID 1339, RPC `https://rpc.elysiumchain.tech`, explorer `https://explorer.elysiumchain.tech`, native PYR. Testnet "Atlantis" chain ID 1338, RPC `https://rpc.atlantischain.network`. These RPCs were not reachable from the build environment, so **nothing has been verified on Elysium**. The contract compiles for the `paris` EVM target (no `PUSH0`/`MCOPY`), with OpenZeppelin pinned to 5.1.0 for that reason. Before going to testnet, confirm EVM version support, `ecrecover`, and gas pricing (legacy vs EIP-1559) against a live node.
+Target: Kinetiq's Elysium, an EVM chain using HYPE for gas and settling to Hyperliquid's HyperEVM. Not the unrelated Vulcan Forged "Elysium" (chain IDs 1338/1339, PYR/LAVA), which some registries and viem's bundled `elysiumTestnet` refer to.
 
-To target the testnet: deploy with `forge script contracts/script/Deploy.s.sol` (swap the TestToken for a verified token), then set `CHAIN_ID=1338`, `RPC_URL`, `SETTLEMENT_ADDRESS`, `SUPPORTED_TOKENS`, `CHAIN_IS_LOCAL=false`, `EXPLORER_URL`, matching `NEXT_PUBLIC_*`, and `NEXT_PUBLIC_ENABLE_ANVIL_TEST_WALLETS=false`.
+| | Mainnet | Testnet |
+|---|---|---|
+| Chain ID | 99901 (0x1863d) | 99801 (0x185d9) |
+| Public RPC | `https://rpc.elysium.kinetiq.xyz` | `https://testnet-rpc.elysium.kinetiq.xyz` |
+| Native currency | HYPE (18) | HYPE (18), faucet at elysium.kinetiq.xyz |
+| Explorer | unconfirmed (`elysium.kinetiq.xyz/explorer` per providers) | unconfirmed (`testnet.elysium.kinetiq.xyz` per one source) |
+
+Defined in `lib/chains.ts`. The RPCs were not reachable from the build sandbox, so **nothing has been verified on Elysium**. The contract compiles for the `paris` EVM target with OpenZeppelin pinned to 5.1.0. Before deploying, confirm EVM version support, `ecrecover`, gas pricing and the explorer URL against a live node.
+
+To target the testnet: deploy with `forge script contracts/script/Deploy.s.sol` (swap the TestToken for a verified token), then set `CHAIN_ID=99801`, `RPC_URL`, `SETTLEMENT_ADDRESS`, `SUPPORTED_TOKENS`, `CHAIN_IS_LOCAL=false`, `EXPLORER_URL`, matching `NEXT_PUBLIC_*`, and `NEXT_PUBLIC_ENABLE_ANVIL_TEST_WALLETS=false`.
+
+## Public design preview
+
+`bash scripts/build-preview.sh` builds a static, frontend-only site into `out/`. It has no API routes, no RPC and no wallet connection, and every page carries a "not live" banner.
 
 ## Known limitations
 

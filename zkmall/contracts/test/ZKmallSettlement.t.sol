@@ -143,7 +143,7 @@ contract ZKmallSettlementTest is Test {
 
     function test_revert_wrongChainDomain() public {
         ZKmallSettlement.TransferIntent memory i = _intent(1e18);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, _domainDigest(i, 1339, address(settlement)));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, _domainDigest(i, 99901, address(settlement)));
         vm.expectRevert(ZKmallSettlement.InvalidSignature.selector);
         settlement.settle(i, abi.encodePacked(r, s, v));
     }

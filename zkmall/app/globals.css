@@ -172,3 +172,4 @@ input::placeholder { color: #b8aaa3; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.preview-banner { background: var(--peach); color: var(--brown); font-size: 14px; text-align: center; padding: 10px 16px; line-height: 1.4; }
