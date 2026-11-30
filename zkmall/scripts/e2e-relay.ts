@@ -10,15 +10,17 @@ import { encryptForRelay, envelopeAad } from "../lib/crypto";
 import { intentDomain, intentTypes, serializeIntent, settlementAbi, type PublicRelayConfig } from "../lib/intent";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
-const A = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
-const B = privateKeyToAccount("0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a");
+// Defaults are Anvil dev accounts; E2E_* env vars point the same test at a real testnet.
+const A = privateKeyToAccount((process.env.E2E_WALLET_A_KEY ?? "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d") as Hex);
+const B = privateKeyToAccount((process.env.E2E_WALLET_B_KEY ?? "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a") as Hex);
+const chain = process.env.E2E_RPC_URL ? { ...foundry, id: Number(process.env.E2E_CHAIN_ID), name: "e2e", rpcUrls: { default: { http: [process.env.E2E_RPC_URL] } } } : foundry;
 const erc20 = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "a", type: "address" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "s", type: "address" }, { name: "v", type: "uint256" }], outputs: [{ type: "bool" }] },
 ] as const;
 
-const pub = createPublicClient({ chain: foundry, transport: http() });
-const walletA = createWalletClient({ chain: foundry, transport: http(), account: A });
+const pub = createPublicClient({ chain, transport: http() });
+const walletA = createWalletClient({ chain, transport: http(), account: A });
 
 async function post(body: unknown) {
   const r = await fetch(`${BASE}/api/relay/submit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -29,7 +31,7 @@ async function main() {
   const cfg: PublicRelayConfig = await (await fetch(`${BASE}/api/relay/config`)).json();
   const token = cfg.tokens[0];
   const C = cfg.relayer;
-  console.log("== LOCAL ANVIL TEST (chain", cfg.chainId, ") ==");
+  console.log(cfg.isLocal ? "== LOCAL ANVIL TEST" : "== TESTNET TEST", "(chain", cfg.chainId, ") ==");
   console.log({ settlement: cfg.settlement, token: token.address, walletA: A.address, walletB: B.address, walletC_relayer: C });
 
   const snap = async () => ({
@@ -63,6 +65,7 @@ async function main() {
   const rcpt = await pub.getTransactionReceipt({ hash: res.json.txHash });
   const after = await snap();
 
+  console.log("settlement gas: gasUsed", rcpt.gasUsed, "effectiveGasPrice", rcpt.effectiveGasPrice, "fee wei", rcpt.gasUsed * rcpt.effectiveGasPrice, "gasUsedForL1", (rcpt as any).gasUsedForL1);
   console.log("settlement tx:", rcpt.transactionHash, "block", rcpt.blockNumber, "status", rcpt.status, "gasUsed", rcpt.gasUsed, "from", tx.from);
   console.log("before:", { ...before, A_eth: formatEther(before.A_eth), C_eth: formatEther(before.C_eth) });
   console.log("after: ", { ...after, A_eth: formatEther(after.A_eth), C_eth: formatEther(after.C_eth) });
