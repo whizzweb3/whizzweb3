@@ -9,5 +9,7 @@
     "verifyA": "0xeCD30fa0EDc05F6dea8f6cEff9182437C7ca995a",
     "verifyB": "0x4CA631c121bD17A61d30149992D272c1168C93Af"
   },
-  "owner": "NOT GENERATED HERE: owner-held wallet or Safe, supplied as FINAL_OWNER"
+  "owner": "0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D",
+  "ownerValidated": "2026-12-01: EOA, no code/7702 delegation, nonce 0, no collision with hot/testnet/dev keys",
+  "predictedSettlement": "0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d"
 }

@@ -26,7 +26,8 @@
 - In a new session, restore keys with: `NODE_USE_ENV_PROXY=1 npx tsx scripts/key-custody.ts restore && npx tsx scripts/key-custody.ts verify`. The Vercel API token is a network secret on the `whizzweb3` cloud environment.
 - `scripts/mainnet-sweep.sh` estimates gas per recipient, checks receipts and refuses delegated owners.
 - Predicted settlement address: `0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d` (deployer nonce 0).
-- **Blocked on the owner:** install Upstash on zkmall-relay and choose the owner wallet. The approval checklist is in §10.
+- **Owner (validated 2026-12-01):** `0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D`. It is an EOA with no code or 7702 delegation, nonce 0, 0 HYPE on Elysium, and no collision with any hot, testnet or dev key. The final live-mainnet dry run with this owner passed: settlement `0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d`, 1,307,001 gas padded at 1.0009 gwei, ≈ 0.0013 HYPE.
+- **Still blocked:** the Upstash integration is installed but its database is not connected to `zkmall-relay` (no `KV_REST_API_*` vars). Once it is connected, run `NODE_USE_ENV_PROXY=1 npx tsx scripts/hosted-store-from-vercel.ts`. The approval checklist is in §10.
 
 ## Final pre-deployment preparation (2026-12-01): see `docs/MAINNET_READINESS.md` §8
 - **First asset: WHYPE** `0xbA876237B0F021A6c6D852d6c26E107997cC5E81`.
