@@ -26,7 +26,11 @@
   - Owner is `0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D`.
   - Bytecode verified against the artifact.
 - WHYPE is **not yet enabled**. The owner must send `setTokenSupport(WHYPE, true)`, calldata in `docs/MAINNET_READINESS.md` §9.1.
-- The relay site is not yet live: Redis credentials are not on zkmall-relay, and submissions are disabled.
+- **Site live (2026-12-01):** https://zkmall-relay-whizzs-projects.vercel.app (Vercel `zkmall-relay`, deployment `dpl_6Sx8v8XYjqxj5XQ3vqnGP6n65u4d`, commit `ad6c2bb`).
+  - Submissions are ON for the allowlist only: owner `0xc456…3B4D` and verify A `0xeCD3…995a`.
+  - The relayer `0x71Db…fC78` is funded with 0.002 HYPE; the owner wallet with 0.001 HYPE.
+  - Temporary in-memory relay state (`RELAY_ALLOW_MEMORY_STORE=true`, Redis skipped). This is safe because of the allowlist, the on-chain nonce and signature checks, and the small relayer balance. Switch back by adding the `UPSTASH_REDIS_REST_*` vars and removing the flag.
+  - Vercel Authentication is off for this project (public site; relay restricted by the allowlist).
 
 ## Custody and owner independence (2026-12-01): see `docs/MAINNET_READINESS.md` §9–10
 - The owner is set in the **constructor** (`FINAL_OWNER`, required), so the deployer never has power. The owner enables WHYPE with the printed `setTokenSupport` calldata. Delegated (EIP-7702) owners are refused.
