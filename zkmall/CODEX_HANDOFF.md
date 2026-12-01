@@ -20,6 +20,14 @@
 - Local Anvil evidence: `docs/VERIFICATION.md`. Mainnet readiness evidence: `docs/MAINNET_READINESS.md`.
 - Public static design preview (no relay, RPC or wallet): https://zkmall-preview.vercel.app, built by `scripts/build-preview.sh`.
 
+## Custody and owner independence (2026-12-01): see `docs/MAINNET_READINESS.md` §9–10
+- The owner is set in the **constructor** (`FINAL_OWNER`, required), so the deployer never has power. The owner enables WHYPE with the printed `setTokenSupport` calldata. Delegated (EIP-7702) owners are refused.
+- Hot keys exist, unfunded. They are stored durably as encrypted env vars on Vercel project `zkmall-relay` through `scripts/key-custody.ts`, going container → API directly with no key in the transcript. A simulated container-loss restore was verified against `docs/mainnet-addresses.json`.
+- In a new session, restore keys with: `NODE_USE_ENV_PROXY=1 npx tsx scripts/key-custody.ts restore && npx tsx scripts/key-custody.ts verify`. The Vercel API token is a network secret on the `whizzweb3` cloud environment.
+- `scripts/mainnet-sweep.sh` estimates gas per recipient, checks receipts and refuses delegated owners.
+- Predicted settlement address: `0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d` (deployer nonce 0).
+- **Blocked on the owner:** install Upstash on zkmall-relay and choose the owner wallet. The approval checklist is in §10.
+
 ## Final pre-deployment preparation (2026-12-01): see `docs/MAINNET_READINESS.md` §8
 - **First asset: WHYPE** `0xbA876237B0F021A6c6D852d6c26E107997cC5E81`.
   - Listed in Kinetiq's official contract list.

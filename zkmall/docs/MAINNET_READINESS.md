@@ -288,3 +288,84 @@ Expected actual spend is about 0.0009 HYPE. The rest stays recoverable: the depl
 1. Install Upstash (Free) from the Vercel Marketplace.
 2. Choose the owner: your own wallet address, or a Safe and its signers.
 3. Authorize the mainnet deployment and provide about 0.006 HYPE once the addresses are generated.
+
+## 9. Custody, recovery and owner independence (2026-12-01)
+
+### 9.1 Owner control is independent of the deployer
+`DeployMainnet.s.sol` now passes `FINAL_OWNER` to the **constructor**. The deployer hot key is never owner, never pending owner, and holds no power over the contract at any moment. Losing or leaking that key cannot affect control. The script refuses to run when:
+- `FINAL_OWNER` is missing
+- `FINAL_OWNER` equals the deployer
+- `FINAL_OWNER` carries an EIP-7702 delegation (`0xef0100…` code).
+
+It prints the owner's one follow-up action: `setTokenSupport(WHYPE, true)`, calldata `0x0c6a753f000000000000000000000000ba876237b0f021a6c6d852d6c26e107997cc5e810000000000000000000000000000000000000000000000000000000000000001`.
+
+Fork test results (Anvil fork of 99901):
+- `owner()` = FINAL_OWNER and `pendingOwner()` = 0 right after deployment
+- the deployer calling `setTokenSupport` reverts with `OwnableUnauthorizedAccount` (`0x118cdaa7`)
+- the owner sending the printed calldata succeeds and `supportedToken(WHYPE)` becomes true
+- the bytecode matches.
+
+**Finding:** on Elysium mainnet, Anvil dev account #5 (`0x9965…A4dc`) already carries an EIP-7702 delegation. A plain HYPE transfer to it succeeded on the fork, yet the address gained 0: the delegated code forwards incoming funds elsewhere. Public dev keys are hostile on live chains, which is why both scripts now refuse a delegated owner.
+
+### 9.2 Hot keys survive container expiry
+- **Where:** the hot keys (deployer, relayer, verify A/B, relay decryption key) are encrypted env vars on the Vercel project `zkmall-relay` (`prj_A5uiyJzVia6uta3PreSiTCg7wVQP`, team `team_AN41MLgRtUrEgoYNUNtnRpqS`). The project has no Git connection and no deployments, and preview deployments are disabled.
+- **Targets:** deployer and verify keys are **Development only**, so they are never injected into any deployment. The relayer key and the decryption key are Production (the runtime needs them) plus Development (recovery).
+- **Transfer path:** `scripts/key-custody.ts` sends the keys container → Vercel API directly. The Vercel token is a sandbox network secret injected by the proxy. **No key value ever appeared in the chat transcript or the logs**; the scripts print only addresses and truncated hashes.
+- **Proof:**
+  - `backup` stored all 5 keys
+  - re-running it was idempotent
+  - `verify` restored to a temp file and matched every address against the public manifest `docs/mainnet-addresses.json`
+  - **simulated container loss:** after deleting the local `.env.mainnet`, `restore` rebuilt it from Vercel alone and every key matched the manifest.
+- **Recovery in any new session:** `NODE_USE_ENV_PROXY=1 npx tsx scripts/key-custody.ts restore`, then `verify`.
+- **Residual trust:** anyone with access to the Vercel team can read these hot keys. Mitigations:
+  - small balances (≤ 0.002 HYPE each)
+  - an immediate sweep after use
+  - keys that never govern the contract.
+
+Turn on 2FA for the Vercel account.
+
+| Role | Address | Funded | Custody |
+|---|---|---|---|
+| Deployer (single use) | `0x47A4b500F050BcbF742C4c9E5fd32B105B3F4406` | no | Vercel (dev) |
+| Relayer | `0x71Db843d53c8dB3EE6Ece0cc2bcA3a99BDeffC78` | no | Vercel (prod + dev) |
+| Verify A | `0xeCD30fa0EDc05F6dea8f6cEff9182437C7ca995a` | no | Vercel (dev) |
+| Verify B | `0x4CA631c121bD17A61d30149992D272c1168C93Af` | no | Vercel (dev) |
+| Owner | **your decision**: own wallet or Safe | — | yours only |
+
+### 9.3 Sweep
+`scripts/mainnet-sweep.sh` returns leftover HYPE from the deployer and verify wallets to `FINAL_OWNER`; it never touches the relayer.
+- It does a dry run by default. Broadcast needs `--broadcast` plus the authorization variable.
+- **Gas is estimated per recipient** instead of assuming 21,000. A Safe or other contract owner needs about 40–48k.
+- It fails loudly unless the receipt status is success.
+- It refuses a 7702-delegated owner.
+
+Fork test: an EOA recipient received the funds. A contract recipient succeeded only after the gas-estimation fix, because the earlier version reverted under a fixed 21,000 limit while still reporting success; that bug is now fixed and covered.
+
+### 9.4 Mainnet dry run (preliminary, live state, no broadcast)
+Run with the real, unfunded deployer `0x47A4…4406` and a placeholder owner `0x…dEaD`.
+
+Result:
+- simulation complete
+- predicted settlement address **`0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d`** (deployer nonce 0)
+- 1,306,721 gas at forge's padded 1.002 gwei, ≈ 0.0013 HYPE, inside the 0.002 deployer allocation.
+
+The final dry run is repeated with your real `FINAL_OWNER` after Upstash is connected.
+
+### 9.5 Updated funding
+The owner's single action is now `setTokenSupport` (≈ 48k gas ≈ 0.000024 HYPE) instead of `acceptOwnership`. Totals are unchanged at **≈ 0.006 HYPE**: deployer 0.002, verify A 0.0013, relayer 0.002, owner ≥ 0.0001.
+
+## 10. Deployment checklist: what requires your approval
+
+| # | Step | Who | Needs your approval? |
+|---|---|---|---|
+| 1 | Install Upstash Redis (Free) from the Vercel Marketplace and connect it to project **zkmall-relay** | **you** (dashboard) | **yes**: accepting the provider's terms |
+| 2 | Allow the Upstash host in this cloud environment, then `npm run check:hosted-store` against the real instance | Claude | yes, an approval prompt for one network host |
+| 3 | Decide the owner: your own wallet address (undelegated) or a Safe on Elysium and its signers | **you** | **yes**: ownership decision |
+| 4 | Final dry run with the real `FINAL_OWNER` (`mainnet-deploy.sh`, no broadcast) | Claude | no |
+| 5 | Fund the addresses in §9.2: deployer 0.002, verify A 0.0013, relayer 0.002 HYPE | **you** | **yes**: real funds |
+| 6 | Broadcast deployment (`--broadcast` + authorization variable), then `verify-bytecode.ts` | Claude | **yes**: explicit "authorize mainnet deployment" |
+| 7 | Send `setTokenSupport(WHYPE, true)` from the owner wallet (calldata above) | **you** (owner wallet) | yes, your signature |
+| 8 | Controlled verification: A wraps 0.001 HYPE, approves, and one relayed 0.001 WHYPE transfer to B, run through a local relay with the production config (not public) | Claude | **yes**: part of the authorization in step 6 |
+| 9 | Sweep the deployer and verify wallets to the owner | Claude | yes (authorization variable) |
+| 10 | Deploy the relay to Vercel (zkmall-relay) with `RELAY_ALLOWED_SIGNERS` = your wallets and **`RELAY_SUBMIT_ENABLED=false`** | Claude | **yes**: separate approval |
+| 11 | Enable submissions for allowlisted wallets only (`RELAY_SUBMIT_ENABLED=true`, allowlist stays mandatory) | — | **yes**: separate, later approval. Not requested now |
