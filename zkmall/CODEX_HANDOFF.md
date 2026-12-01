@@ -20,6 +20,14 @@
 - Local Anvil evidence: `docs/VERIFICATION.md`. Mainnet readiness evidence: `docs/MAINNET_READINESS.md`.
 - Public static design preview (no relay, RPC or wallet): https://zkmall-preview.vercel.app, built by `scripts/build-preview.sh`.
 
+## MAINNET DEPLOYED (2026-12-01)
+- `ZKmallSettlement` **`0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d`** on Elysium mainnet (99901).
+  - Deploy tx `0xa58a90a18d65d9d8afa15ddfcc9fa0d5588f9c8ac0ff4244d3e851c698c7ed87`, block 14,591,727, 1,010,065 gas.
+  - Owner is `0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D`.
+  - Bytecode verified against the artifact.
+- WHYPE is **not yet enabled**. The owner must send `setTokenSupport(WHYPE, true)`, calldata in `docs/MAINNET_READINESS.md` §9.1.
+- The relay site is not yet live: Redis credentials are not on zkmall-relay, and submissions are disabled.
+
 ## Custody and owner independence (2026-12-01): see `docs/MAINNET_READINESS.md` §9–10
 - The owner is set in the **constructor** (`FINAL_OWNER`, required), so the deployer never has power. The owner enables WHYPE with the printed `setTokenSupport` calldata. Delegated (EIP-7702) owners are refused.
 - Hot keys exist, unfunded. They are stored durably as encrypted env vars on Vercel project `zkmall-relay` through `scripts/key-custody.ts`, going container → API directly with no key in the transcript. A simulated container-loss restore was verified against `docs/mainnet-addresses.json`.

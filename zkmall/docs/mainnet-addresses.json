@@ -1,7 +1,7 @@
 {
   "network": "Elysium mainnet (99901)",
   "generated": "2026-12-01",
-  "funded": false,
+  "funded": true,
   "custody": "Vercel project zkmall-relay (prj_A5uiyJzVia6uta3PreSiTCg7wVQP), encrypted env vars; never in git",
   "wallets": {
     "deployer": "0x47A4b500F050BcbF742C4c9E5fd32B105B3F4406",
@@ -11,5 +11,15 @@
   },
   "owner": "0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D",
   "ownerValidated": "2026-12-01: EOA, no code/7702 delegation, nonce 0, no collision with hot/testnet/dev keys",
-  "predictedSettlement": "0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d"
+  "predictedSettlement": "0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d",
+  "deployment": {
+    "settlement": "0xB3b85EFF3E6608402AfF3f198c2a1084c1CbDE2d",
+    "tx": "0xa58a90a18d65d9d8afa15ddfcc9fa0d5588f9c8ac0ff4244d3e851c698c7ed87",
+    "block": 14591727,
+    "gasUsed": 1010065,
+    "owner": "0xc4565613bEC9a9d40E3e737795c7FDEF9ee43B4D",
+    "bytecodeVerified": true,
+    "whypeEnabled": false,
+    "funding": "0.02 HYPE sent to deployer on HyperEVM (tx 0x21b832ad49988309b7cc38042d71eb5d059fbe7eb6657a2f5876ec99ee7bb1ac); 0.015 bridged via official Inbox depositEth (HyperEVM tx 0xfad580c1d65da6baab0e7ee27d29b603d80ac34018af1f5127deeee1e0bbcb0c)"
+  }
 }
