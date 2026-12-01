@@ -15,7 +15,7 @@ export function loadServerConfig() {
     maxTransfer: BigInt(t.maxTransfer),
   }));
   const relayerKey = req("RELAYER_PRIVATE_KEY") as Hex;
-  return {
+  const cfg = {
     chainId: Number(req("CHAIN_ID")),
     chainName: process.env.CHAIN_NAME ?? "Local Anvil",
     isLocal: (process.env.CHAIN_IS_LOCAL ?? "true") === "true",
@@ -33,6 +33,18 @@ export function loadServerConfig() {
     dailyGasBudgetWei: BigInt(process.env.DAILY_GAS_BUDGET_WEI ?? "50000000000000000"),
     perSignerPerHour: Number(process.env.MAX_INTENTS_PER_SIGNER_PER_HOUR ?? "20"),
     allowedSigners: (process.env.RELAY_ALLOWED_SIGNERS ?? "").split(",").filter(Boolean).map((a) => getAddress(a.trim())),
+    store: {
+      url: process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL ?? "",
+      token: process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "",
+    },
+    // Explicit kill switch: submissions are refused on non-local chains unless set to "true".
+    submitEnabled: (process.env.RELAY_SUBMIT_ENABLED ?? "") === "true",
   };
+  if (!cfg.isLocal) {
+    // Fail closed: a real network needs persistent state and a signer allowlist.
+    if (!cfg.store.url || !cfg.store.token) throw new Error("Non-local chain requires UPSTASH_REDIS_REST_URL/TOKEN (persistent relay state)");
+    if (!cfg.allowedSigners.length) throw new Error("Non-local chain requires RELAY_ALLOWED_SIGNERS (signer allowlist must stay enabled)");
+  }
+  return cfg;
 }
 export type ServerConfig = ReturnType<typeof loadServerConfig>;

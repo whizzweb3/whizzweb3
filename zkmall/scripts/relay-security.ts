@@ -8,6 +8,8 @@ import { createPublicClient, createWalletClient, http, parseUnits, type Address 
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { b64decode, b64encode, encryptForRelay, envelopeAad } from "../lib/crypto";
+import { spawn } from "node:child_process";
+import { startShim } from "./lib/upstash-shim";
 import { intentDomain, intentTypes, serializeIntent, settlementAbi } from "../lib/intent";
 
 for (const line of readFileSync(".env.local", "utf8").split("\n")) {
@@ -48,12 +50,27 @@ async function expectCode(name: string, code: string, fn: () => Promise<unknown>
   catch (e: any) { results.push([name, e.code === code, `${e.code}: ${e.message}`]); }
 }
 
+const REDIS = process.env.RELAY_TEST_STORE === "redis";
+
 async function main() {
+  let stopRedis = () => {};
+  if (REDIS) {
+    // Production store code path: local redis-server behind the Upstash REST shim.
+    const port = 6490 + Math.floor(Math.random() * 100);
+    const proc = spawn("redis-server", ["--port", String(port), "--save", "", "--appendonly", "no"], { stdio: "ignore" });
+    await new Promise((r) => setTimeout(r, 400));
+    const shim = await startShim(port, "relay-test-token");
+    Object.assign(env, { UPSTASH_REDIS_REST_URL: shim.url, UPSTASH_REDIS_REST_TOKEN: "relay-test-token" });
+    stopRedis = () => { shim.server.close(); shim.conn.close(); proc.kill(); };
+  }
+  console.log(`store backend: ${REDIS ? "redis (Upstash REST shim -> local redis-server)" : "memory"}`);
   Object.assign(process.env, env);
   let r = await relay();
   const ctx = await r.getCtx();
   pubKey = b64encode(ctx.enc.publicRaw);
   const go = (b: unknown) => r.relayEncryptedIntent(b);
+  // Wallet A approves the settlement contract (user-paid, one-time) so happy-path cases can settle.
+  await pub.waitForTransactionReceipt({ hash: await createWalletClient({ chain: foundry, transport: http(), account: A }).writeContract({ address: token, abi: erc20, functionName: "approve", args: [settlement, parseUnits("1000000", 18)] }) });
 
   await expectCode("invalid encrypted payload (not an envelope)", "invalid_payload", () => go({ hello: "world" }));
   await expectCode("garbage ciphertext", "decryption_failed", () => go({ v: 1, alg: "ECDH-P256+HKDF-SHA256+A256GCM", epk: "AA==", iv: "AA==", ct: "AA==" }));
@@ -90,6 +107,17 @@ async function main() {
     const p = await signed();
     const [x, y] = await Promise.all([go(await seal(p)), go(await seal(p))]);
     results.push(["concurrent duplicate -> single tx", x.txHash === y.txHash && (x.duplicate || y.duplicate), `${x.txHash}`]);
+    const recs = await r.getRelayRecords(10);
+    const rec = recs.find((q) => q.intentHash === x.intentHash);
+    results.push(["tx tracked: record confirmed with tx hash and gas", rec?.status === "confirmed" && rec.txHash === x.txHash && !!rec.gasUsed, `${rec?.status} gasUsed=${rec?.gasUsed}`]);
+    // Relay restart (fresh process state). Redis: dedupe persists -> same tx. Memory: on-chain nonce still blocks.
+    r = await relay();
+    if (REDIS) {
+      const z = await r.relayEncryptedIntent(await seal(p));
+      results.push(["dedupe survives relay restart (persistent store)", z.duplicate && z.txHash === x.txHash, `${z.txHash}`]);
+    } else {
+      await expectCode("replay after restart blocked by on-chain nonce", "bad_nonce", async () => r.relayEncryptedIntent(await seal(p)));
+    }
   }
 
   // Gas expenditure caps.
@@ -105,6 +133,21 @@ async function main() {
   Object.assign(process.env, env, { RELAY_ALLOWED_SIGNERS: B.address });
   r = await relay();
   await expectCode("signer allowlist", "signer_not_allowed", async () => r.relayEncryptedIntent(await seal(await signed())));
+
+  // Production gates (fail closed on non-local chains).
+  const gate = async (name: string, over: Record<string, string>, expect: string) => {
+    for (const k of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN", "RELAY_ALLOWED_SIGNERS", "RELAY_SUBMIT_ENABLED"]) delete process.env[k];
+    Object.assign(process.env, env, { CHAIN_IS_LOCAL: "false" }, over);
+    for (const [k, v] of Object.entries(over)) if (v === "") delete process.env[k];
+    r = await relay();
+    try { await r.relayEncryptedIntent(await seal(await signed())); results.push([name, false, "no error"]); }
+    catch (e: any) { results.push([name, (e.code ?? e.message).includes(expect), e.code ?? e.message]); }
+  };
+  await gate("prod gate: no persistent store -> refuse to start", { UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", RELAY_ALLOWED_SIGNERS: A.address }, "requires UPSTASH");
+  await gate("prod gate: empty signer allowlist -> refuse to start", { UPSTASH_REDIS_REST_URL: "http://127.0.0.1:1", UPSTASH_REDIS_REST_TOKEN: "x", RELAY_ALLOWED_SIGNERS: "" }, "requires RELAY_ALLOWED_SIGNERS");
+  if (REDIS) await gate("prod gate: submissions off unless RELAY_SUBMIT_ENABLED=true", { RELAY_ALLOWED_SIGNERS: A.address }, "relay_disabled");
+  else await gate("prod gate: unreachable store -> refuse to start", { UPSTASH_REDIS_REST_URL: "http://127.0.0.1:1", UPSTASH_REDIS_REST_TOKEN: "x", RELAY_ALLOWED_SIGNERS: A.address }, "store");
+  for (const k of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "RELAY_ALLOWED_SIGNERS", "RELAY_SUBMIT_ENABLED"]) delete process.env[k];
 
   // Failed transaction handling: token whose transferFrom returns false. Pre-checks pass, simulation must stop it.
   const out = execSync(`forge create contracts/test/mocks/FalseReturnToken.sol:FalseReturnToken --broadcast --offline --rpc-url ${env.RPC_URL} --private-key ${OWNER} --constructor-args ${A.address}`).toString();
@@ -125,6 +168,7 @@ async function main() {
   for (const [n, ok, d] of results) console.log(`${ok ? "PASS" : "FAIL"}  ${n}  — ${d}`);
   const failed = results.filter((x) => !x[1]).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
+  stopRedis();
   process.exit(failed ? 1 : 0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

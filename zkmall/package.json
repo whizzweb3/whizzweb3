@@ -9,6 +9,8 @@
     "local:up": "bash scripts/local-up.sh",
     "test:contracts": "forge test --offline",
     "test:relay": "tsx scripts/relay-security.ts",
+    "test:relay:redis": "RELAY_TEST_STORE=redis tsx scripts/relay-security.ts",
+    "test:store": "tsx scripts/store-tests.ts",
     "e2e:relay": "tsx scripts/e2e-relay.ts",
     "e2e:browser": "tsx scripts/e2e-browser.ts",
     "typecheck": "tsc --noEmit"

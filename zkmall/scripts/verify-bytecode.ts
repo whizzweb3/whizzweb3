@@ -5,6 +5,7 @@ async function code(addr: string) {
   const r = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getCode", params: [addr, "latest"] }) });
   return ((await r.json()).result as string).slice(2);
 }
+async function main() {
 let ok = true;
 for (const p of pairs) {
   const [name, addr] = p.split("=");
@@ -22,3 +23,5 @@ for (const p of pairs) {
   console.log(`${name} @ ${addr}: on-chain ${chain.length / 2} bytes, artifact ${local.length / 2} bytes, match (immutables masked) = ${match}`);
 }
 process.exit(ok ? 0 : 1);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

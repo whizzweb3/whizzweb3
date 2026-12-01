@@ -11,3 +11,6 @@ broadcast
 next-env.d.ts
 out
 .env.testnet
+.env.mainnet
+.env.testnet.local
+.env*.local

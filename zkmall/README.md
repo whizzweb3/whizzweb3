@@ -2,7 +2,7 @@
 
 Gas-sponsored, encrypted transaction relay. A user signs an EIP-712 transfer intent, the browser encrypts it to the relay's public key, the relay decrypts, validates, simulates and submits it, paying the gas. The settlement contract checks the signature and moves ERC-20 tokens straight from signer to recipient.
 
-**Status:** local MVP, verified on Anvil only. Not audited. Not production-ready. Not yet deployed or tested on Elysium.
+**Status:** mainnet preparation. Verified on local Anvil and on a local fork of Elysium mainnet. **Not deployed on any Elysium network**, because the testnet deployment was skipped (faucet funding could not be automated). Not audited. Not production-ready. See [`docs/MAINNET_READINESS.md`](docs/MAINNET_READINESS.md).
 
 ## What it does and does not do
 
@@ -40,7 +40,7 @@ ZKmallSettlement.sol  (EIP712 + Nonces + ReentrancyGuard + SafeERC20 + Ownable2S
 - `app/`: `/` landing, `/app` send flow, `/activity` on-chain `IntentSettled` events, `/api/*` relay.
 - `components/HeroSculpture.tsx`: procedural three.js hero with a CSS fallback. Respects reduced motion.
 
-No database. Relay state (dedupe, rate limits, spend counter) is in memory. On-chain nonces are the real replay protection.
+Relay security state (dedupe, per-signer rate limit, daily gas budget, broadcast lock, transaction records) is in `lib/server/store.ts`. In production it lives in Upstash Redis on the free tier, where every check-and-write is a single atomic Lua script. Local Anvil uses an in-memory backend with the same semantics. On non-local chains the relay refuses to start without the persistent store or a signer allowlist. It also rejects submissions unless `RELAY_SUBMIT_ENABLED=true`. On-chain nonces remain the final replay protection.
 
 ## Setup (local Anvil)
 
@@ -60,7 +60,9 @@ Wallets: A = Anvil #1 (token owner), B = Anvil #2 (recipient), C = Anvil #3 (rel
 
 ```bash
 npm run test:contracts                  # 21 Foundry tests incl. fuzz
-npm run test:relay                      # 26 relay security tests, in-process against Anvil
+npm run test:relay                      # 31 relay security tests, in-process against Anvil (memory store)
+npm run test:relay:redis                # same 31 against the Redis store (needs redis-server)
+npm run test:store                      # 27 store atomicity/persistence tests, both backends
 npm run e2e:relay                       # A/B/C end-to-end over HTTP (dev server running)
 NODE_PATH=$(npm root -g) npm run e2e:browser   # Playwright UI flow + screenshots (needs global playwright)
 npm run typecheck
@@ -83,9 +85,9 @@ Target: Kinetiq's Elysium, an EVM chain using HYPE for gas and settling to Hyper
 | Native currency | HYPE (18) | HYPE (18), faucet at elysium.kinetiq.xyz |
 | Explorer | unconfirmed (`elysium.kinetiq.xyz/explorer` per providers) | unconfirmed (`testnet.elysium.kinetiq.xyz` per one source) |
 
-Defined in `lib/chains.ts`. The RPCs were not reachable from the build sandbox, so **nothing has been verified on Elysium**. The contract compiles for the `paris` EVM target with OpenZeppelin pinned to 5.1.0. Before deploying, confirm EVM version support, `ecrecover`, gas pricing and the explorer URL against a live node.
+Defined in `lib/chains.ts`. Mainnet compatibility was verified live and read-only (`scripts/mainnet-estimate.ts`): PUSH0, MCOPY, ecrecover, the constructor and `domainSeparator()` all execute. The estimated deploy cost is about 0.00053 HYPE. The explorer URL is still unconfirmed.
 
-To target the testnet: deploy with `forge script contracts/script/Deploy.s.sol` (swap the TestToken for a verified token), then set `CHAIN_ID=99801`, `RPC_URL`, `SETTLEMENT_ADDRESS`, `SUPPORTED_TOKENS`, `CHAIN_IS_LOCAL=false`, `EXPLORER_URL`, matching `NEXT_PUBLIC_*`, and `NEXT_PUBLIC_ENABLE_ANVIL_TEST_WALLETS=false`.
+Production config is in `.env.mainnet.example`. The deploy goes through `scripts/mainnet-deploy.sh`, which does a dry run by default and needs an explicit authorization env var to broadcast. **Testnet deployment was skipped.**
 
 ## Public design preview
 
@@ -94,8 +96,8 @@ To target the testnet: deploy with `forge script contracts/script/Deploy.s.sol` 
 ## Known limitations
 
 - The relay operator sees decrypted instructions. Settled transfers are public.
-- In-memory relay state resets on restart and doesn't work across multiple instances.
-- No authentication on the relay endpoint. Limits are rate, budget and an optional allowlist. Don't expose it publicly as-is.
+- No authentication on the relay endpoint beyond the mandatory allowlist (on real networks), rate and budget limits. Submissions stay off until explicitly enabled.
+- Transitive `npm audit` advisories (wagmi/WalletConnect, Next's postcss, viem's ws/zod) are unresolved because the only fixes are breaking upgrades.
 - The relayer is a hot key in an env var. Use a KMS/HSM before any real deployment.
 - Only plain ERC-20s are supported. Fee-on-transfer and rebasing tokens must not be allow-listed.
 - Signatures are ECDSA only (no ERC-1271 smart-contract wallets).
