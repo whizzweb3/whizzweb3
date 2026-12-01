@@ -20,6 +20,24 @@
 - Local Anvil evidence: `docs/VERIFICATION.md`. Mainnet readiness evidence: `docs/MAINNET_READINESS.md`.
 - Public static design preview (no relay, RPC or wallet): https://zkmall-preview.vercel.app, built by `scripts/build-preview.sh`.
 
+## Final pre-deployment preparation (2026-12-01): see `docs/MAINNET_READINESS.md` §8
+- **First asset: WHYPE** `0xbA876237B0F021A6c6D852d6c26E107997cC5E81`.
+  - Listed in Kinetiq's official contract list.
+  - Live RPC: 18 decimals.
+  - Fork-tested 17/17: no fee-on-transfer, no rebasing, `settle` uses 87.9k gas.
+  - Upgradeable proxy, admin controlled by Kinetiq.
+- USDC `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65` (6 decimals) is verified as a candidate second asset but not enabled.
+- Dependency advisories, reviewed individually:
+  - `postcss` fixed through an npm override (CSS output byte-identical).
+  - The rest are unreachable: WalletConnect, MetaMask, Reown, `ws`, `zod`, `uuid` and `decode-uri-component` are not bundled or executed.
+- Upstash: no available tool can install the Marketplace integration. **The owner must install it (Free plan) from the Vercel dashboard.** After that, `npm run check:hosted-store` verifies the hosted instance.
+- Wallets:
+  - `scripts/mainnet-wallets.sh` generates the deployer, relayer and verification keys **at deployment time**.
+  - It guards against reusing testnet or dev keys and prints addresses only.
+  - The owner is the owner's own wallet or a Safe, and its key is never in this environment.
+- Funding: **≈ 0.006 HYPE** in total: deployer 0.002, verify wallet A 0.0013, relayer 0.002, owner 0.0001 for `acceptOwnership`. Expected actual spend is ≈ 0.0009.
+- Test-suite fix: two order-dependent relay-security cases were made independent. They now pass on fresh chains; the relay behavior itself was correct.
+
 ## Target network: Kinetiq's Elysium (HYPE)
 This is not Vulcan Forged's "Elysium" (1338/1339, PYR/LAVA), so don't import Elysium from `viem/chains`.
 
@@ -28,7 +46,7 @@ This is not Vulcan Forged's "Elysium" (1338/1339, PYR/LAVA), so don't import Ely
 | Chain ID | 99901 | 99801 |
 | RPC | https://rpc.elysium.kinetiq.xyz | https://testnet-rpc.elysium.kinetiq.xyz |
 | Gas token | HYPE | HYPE (faucet needs a browser and a wallet) |
-| Explorer | unconfirmed | unconfirmed |
+| Explorer | `https://elysium.kinetiq.xyz/explorer` (official docs link; path format unverified) | unconfirmed |
 | Client | Arbitrum Nitro (Orbit), EIP-1559 | same |
 | Gas price (observed) | ≈ 0.5 gwei | ≈ 0.1 gwei |
 
@@ -65,6 +83,9 @@ Relayed `settle()` costs 66.7k gas warm and 100.9k cold, ≈ 0.00003–0.00005 H
   - `e2e-relay.ts` (the `E2E_*` env points it at any chain)
   - `e2e-browser.ts`
   - `mainnet-estimate.ts` (read-only)
+  - `token-behavior-fork.ts` (WHYPE/USDC behavior on a local mainnet fork)
+  - `mainnet-wallets.sh` (fresh mainnet hot wallets, at deploy time)
+  - `check-hosted-store.ts` (real Upstash connectivity and atomicity check)
   - `mainnet-deploy.sh` (dry run by default; broadcast needs an explicit authorization env)
   - `verify-bytecode.ts`
   - `testnet-deploy.sh` (unused, since testnet was skipped)
@@ -89,7 +110,7 @@ Toolchain notes:
 - In the cloud sandbox, Node's `fetch` needs `NODE_USE_ENV_PROXY=1` to reach external RPCs.
 
 ## Next steps (each needs explicit owner authorization)
-1. Authorize the mainnet deploy. Fund a fresh deployer with about 0.003 HYPE. Choose verified token(s) and the final owner (a multisig). Then run `mainnet-deploy.sh` (dry run), then `--broadcast` with `ZKMALL_MAINNET_DEPLOY_AUTHORIZED`, then `verify-bytecode.ts`.
+1. Owner: install Upstash Free from the Vercel Marketplace, choose the owner wallet (own wallet or Safe), and authorize the mainnet deploy. Run `mainnet-wallets.sh` and fund the printed addresses with ≈ 0.006 HYPE in total (see §8.5). Token: WHYPE. Then run `mainnet-deploy.sh` (dry run), then `--broadcast` with `ZKMALL_MAINNET_DEPLOY_AUTHORIZED`, then `verify-bytecode.ts`.
 2. Connect Upstash Redis (free, Vercel Marketplace). Set the `.env.mainnet.example` vars in Vercel Production. Fund a dedicated relayer with the daily budget only.
 3. Authorize relay exposure (`RELAY_SUBMIT_ENABLED=true`), allowlist still on. Make small first transfers and watch them.
 4. Still open: explorer URL; KMS for the relayer key; auth on the submit endpoint; audit; the transitive `npm audit` advisories (see readiness doc).

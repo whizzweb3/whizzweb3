@@ -71,6 +71,8 @@ async function main() {
   const go = (b: unknown) => r.relayEncryptedIntent(b);
   // Wallet A approves the settlement contract (user-paid, one-time) so happy-path cases can settle.
   await pub.waitForTransactionReceipt({ hash: await createWalletClient({ chain: foundry, transport: http(), account: A }).writeContract({ address: token, abi: erc20, functionName: "approve", args: [settlement, parseUnits("1000000", 18)] }) });
+  // Wallet B holds tokens but grants NO allowance, so the "insufficient allowance" case is isolated.
+  await pub.waitForTransactionReceipt({ hash: await createWalletClient({ chain: foundry, transport: http(), account: A }).writeContract({ address: token, abi: [{ type: "function", name: "transfer", stateMutability: "nonpayable", inputs: [{ name: "to", type: "address" }, { name: "v", type: "uint256" }], outputs: [{ type: "bool" }] }], functionName: "transfer", args: [B.address, parseUnits("5", 18)] }) });
 
   await expectCode("invalid encrypted payload (not an envelope)", "invalid_payload", () => go({ hello: "world" }));
   await expectCode("garbage ciphertext", "decryption_failed", () => go({ v: 1, alg: "ECDH-P256+HKDF-SHA256+A256GCM", epk: "AA==", iv: "AA==", ct: "AA==" }));
@@ -98,7 +100,6 @@ async function main() {
   await expectCode("zero amount", "zero_amount", async () => go(await seal(await signed(A, { amount: 0n }))));
   await expectCode("per-transfer limit", "limit_exceeded", async () => go(await seal(await signed(A, { amount: parseUnits("10001", 18) }))));
   await expectCode("self-transfer recipient", "invalid_recipient", async () => go(await seal(await signed(A, { recipient: A.address }))));
-  await expectCode("stale nonce (replay of used nonce)", "bad_nonce", async () => { const p = await signed(); p.intent.nonce = 0n; p.signature = (await signed(A, { nonce: 0n })).signature; return go(await seal(p)); });
   await expectCode("insufficient balance", "insufficient_balance", async () => go(await seal(await signed(D, { recipient: B.address }))));
   await expectCode("insufficient allowance", "insufficient_allowance", async () => go(await seal(await signed(B, { recipient: A.address }))));
 
@@ -119,6 +120,9 @@ async function main() {
       await expectCode("replay after restart blocked by on-chain nonce", "bad_nonce", async () => r.relayEncryptedIntent(await seal(p)));
     }
   }
+
+  // Runs after a confirmed settlement above, so nonce 0 is guaranteed consumed (also on a fresh chain).
+  await expectCode("stale nonce (replay of used nonce)", "bad_nonce", async () => { const p = await signed(); p.intent.nonce = 0n; p.signature = (await signed(A, { nonce: 0n })).signature; return r.relayEncryptedIntent(await seal(p)); });
 
   // Gas expenditure caps.
   Object.assign(process.env, env, { MAX_GAS_PER_TX: "50000" });

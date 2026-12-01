@@ -11,6 +11,8 @@
     "test:relay": "tsx scripts/relay-security.ts",
     "test:relay:redis": "RELAY_TEST_STORE=redis tsx scripts/relay-security.ts",
     "test:store": "tsx scripts/store-tests.ts",
+    "check:hosted-store": "NODE_USE_ENV_PROXY=1 tsx scripts/check-hosted-store.ts",
+    "test:tokens:fork": "tsx scripts/token-behavior-fork.ts",
     "e2e:relay": "tsx scripts/e2e-relay.ts",
     "e2e:browser": "tsx scripts/e2e-browser.ts",
     "typecheck": "tsc --noEmit"
@@ -37,5 +39,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "postcss@<8.5.23": "8.5.34"
+  }
 }

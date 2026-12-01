@@ -1,6 +1,6 @@
 # Mainnet readiness: Elysium (Kinetiq, HYPE, chain 99901)
 
-**Status (2026-12-01): prepared, not deployed.** No contract is deployed on any Elysium network. No real funds have been spent, and the relay is not publicly exposed. Mainnet deployment and relay exposure each need separate, explicit authorization from the project owner.
+**Status (2026-12-01): pre-deployment preparation complete; not deployed.** See §8 for the final review and the remaining owner decisions. No contract is deployed on any Elysium network. No real funds have been spent, and the relay is not publicly exposed. Mainnet deployment and relay exposure each need separate, explicit authorization from the project owner.
 
 ## Testnet deployment: SKIPPED
 
@@ -154,14 +154,137 @@ The only fixes offered are breaking `--force` upgrades of wagmi/next, which woul
 
 1. **Authorize mainnet deployment.**
 2. **Fund a fresh mainnet deployer with about 0.003 HYPE** and a dedicated relayer with the daily budget (about 0.002 HYPE).
-3. **Choose the supported mainnet token(s).** No verified plain ERC-20 on Elysium has been selected. Fee-on-transfer and rebasing tokens must not be used.
+3. ~~Choose the supported mainnet token(s).~~ Done: WHYPE is recommended (§8.1).
 4. **Choose the final owner**, ideally a multisig.
 5. **Connect Upstash Redis** (Vercel Marketplace, free) to the Vercel project, then set the variables from `.env.mainnet.example` as Production env vars.
 6. **Authorize public relay exposure** (`RELAY_SUBMIT_ENABLED=true`), even with the allowlist on.
-7. Still open: an Elysium block explorer URL for source verification and links.
+7. Explorer: the official base URL `https://elysium.kinetiq.xyz/explorer` is linked from the Kinetiq docs. Its path format and source verification are unverified because it's behind a bot challenge.
 8. Known gaps:
    - the relayer key is an env var (no KMS)
    - the submit endpoint has no authentication beyond the allowlist and limits
    - no independent audit has been done.
 
 **This is not production-ready.**
+
+## 8. Final pre-deployment preparation (2026-12-01)
+
+### 8.1 Tokens on Elysium mainnet
+
+**Source:** Kinetiq's official contract list at `https://elysium.kinetiq.xyz/docs/contract-addresses` ("last updated November 9, 2026"). It warns: "look-alike tokens exist, so check the address". Every value below was then checked live over RPC against chain 99901.
+
+| Token | Address (official) | Live: name / symbol / decimals | Supply (live) | Proxy / admin |
+|---|---|---|---|---|
+| **WHYPE** | `0xbA876237B0F021A6c6D852d6c26E107997cC5E81` | WHYPE / WHYPE / 18 | 76,868.02 | EIP-1967 transparent proxy. Impl `0xf098387f303b6bbfe9da7cb16f70639b76430542`, admin `0xdeae688c60778379f98f3e29c7e94d6e3934a30a` |
+| **USDC** | `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65` | USDC / USDC / 6 | 4,954,960.22 | Arbitrum standard bridged ERC-20 (beacon proxy). Beacon `0x659f…625e`, impl `0xbD08…EfD6`, beacon owner `0xce4C…42b9`. `l2Gateway()` = official ERC-20 gateway `0x5DC8…aF1f` |
+| kHYPE (third-party source only) | `0x2488…E9d0` | Kinetiq Staked HYPE / kHYPE / 18 | 120,930.39 | Not on the official Elysium list, so **not used** |
+
+The official list also confirms these standard contracts on Elysium:
+- Multicall3 `0xcA11…CA11`
+- Permit2 `0x0000…8BA3`
+- Safe 1.3.0: GnosisSafeL2 `0x3E5c…D36E`, ProxyFactory `0xa6B7…6AB2`
+
+Bytecode is present at each of these addresses (checked live).
+
+**Transfer behavior.** `npm run test:tokens:fork` runs on a local fork of mainnet at block 14,197,999 and passed **17/17**. It covers:
+- WHYPE wraps HYPE 1:1 and unwraps.
+- `approve` and `transfer` return `true` for both tokens.
+- Settlement through `ZKmallSettlement` works for both: WHYPE took 87,872 gas, USDC 90,810.
+- **Balance deltas are exact for both, so there is no fee-on-transfer.**
+- Balances don't change across 50 blocks and +1 day, so there is no rebasing.
+- Replay reverts for both.
+
+USDC was minted on the fork by impersonating the official gateway; this exists only on the fork.
+
+**Recommendation: WHYPE as the first and only supported asset.**
+- It is the chain's canonical wrapped gas token, listed first in the official docs.
+- It has 18 decimals, is plain ERC-20, has no fees and doesn't rebase.
+- Anyone can obtain it 1:1 from HYPE with no bridge and no third-party issuer.
+- Keep the initial per-transfer cap at 0.01 WHYPE in `.env.mainnet.example`.
+
+Caveats:
+- It's **upgradeable**: the proxy admin is controlled by Kinetiq, so ZKmall inherits that trust.
+- Users pay gas for two transactions themselves, once each: the wrap and the approve.
+
+USDC is verified and a suitable second asset, but it isn't enabled. It is also upgradeable, through the beacon owner, and depends on the bridge.
+
+### 8.2 Dependency advisories: individual review
+
+`npm audit --omit=dev` reported 29 entries. Only 5 are root advisories; the other 24 are packages flagged only because they depend on one of those 5. The browser bundle check (`.next/static`) shows that none of the WalletConnect, MetaMask SDK, Reown, `query-string`, `decode-uri-component`, `ws` or `zod` code is shipped. The app imports only the `injected` and `mock` connectors from `@wagmi/core`, and the server relay uses only viem's HTTP transport.
+
+| Root advisory | Reached via | Exploitable in ZKmall? | Action |
+|---|---|---|---|
+| **postcss** ≤ 8.5.22 (XSS in stringify, file read via attacker CSS) | `next` (build-time CSS) | No. It processes only our own CSS at build time. | **Fixed**: npm override `postcss@<8.5.23 → 8.5.34`. The compiled CSS hash is byte-identical, so the UI is unchanged. |
+| **ws** 8.0.0–8.20.1 (memory disclosure, fragment DoS) | nested viem 2.23.2 under `@walletconnect/utils` / `@reown/*` | No. Not imported or bundled. ZKmall's own viem uses ws 8.21.0, which is outside the range and only used for WebSocket transport, which we don't use. | Not fixed: the copies are pinned exactly and unreachable. Fixing would mean the wagmi 3 major upgrade. |
+| **zod** < 4.6.6 (oversized collection DoS) | abitype, `@reown/appkit-wallet` | No. ZKmall doesn't use zod; relay input is parsed and length-bounded by hand (16 KB body cap). | Not fixed: needs a zod 3→4 major upgrade in dependencies. |
+| **decode-uri-component** ≤ 0.5.0 via **query-string** (decoding DoS) | `@walletconnect/utils` | No. WalletConnect isn't imported or bundled. | Not fixed: unreachable, and the only fix is the wagmi 3 major upgrade. |
+| **uuid** < 11.1.1 (bounds check when `buf` is passed) | MetaMask SDK, WalletConnect | No. Not bundled, and ZKmall never calls uuid. | Not fixed: needs a major upgrade. |
+
+The remaining 24 entries inherit these five: `@coinbase/cdp-sdk`, `@gemini-wallet/core`, `@metamask/*`, `@reown/*`, `@wagmi/connectors`, `@walletconnect/*`, `abitype`, `next`, `viem`, `wagmi`. After the fix the audit reports 27; `postcss` and `next` cleared.
+
+**Conclusion:** no exploitable advisory remains in shipped or executed code. Re-run the bundle check after any change to the imports in `lib/wagmi.ts`.
+
+### 8.3 Upstash Redis via Vercel: blocked on owner permission
+
+- Checked with the Vercel tools on team `team_AN41MLgRtUrEgoYNUNtnRpqS`. The Upstash integration isn't installed; only Neon is.
+- The Upstash "Free" plan exists: $0, no payment method, 500K commands a month, 250 MB, one database per account.
+- None of the available tools can install a Marketplace integration or accept a provider's terms. That needs the owner in the Vercel dashboard: Marketplace → Upstash → Redis → Free plan, connected to the production project. The integration then injects `KV_REST_API_URL`/`KV_REST_API_TOKEN`, which the relay already accepts.
+- **Hosted verification is therefore not yet done.** `npm run check:hosted-store` is ready. Against the real instance it runs PING, concurrent Lua reserve, atomic claim, the lock and invalid-token rejection, then deletes its keys. It passed against the local shim. Running it from this sandbox also needs the database's hostname allowed in the cloud environment's network policy.
+
+### 8.4 Wallet management
+
+| Role | Key lives | Generated | Exposure |
+|---|---|---|---|
+| **Owner** (contract admin: can only toggle supported tokens) | **the owner's own wallet or a Safe on Elysium (Safe 1.3.0 is deployed). Never in this environment.** | by the owner | Set as `FINAL_OWNER`. The deploy script starts an Ownable2Step transfer and the owner sends `acceptOwnership()` (about 30k gas). |
+| Deployer | `.env.mainnet` (mode 600, gitignored) in the deploying session | `scripts/mainnet-wallets.sh`, **just before** deploying | Single use. Leftover is swept to the owner afterwards and the file is deleted. Until ownership is accepted the deployer remains owner, and the only power that grants is toggling tokens. |
+| Relayer | Vercel **Sensitive** env var `RELAYER_PRIVATE_KEY` | same script | Holds the daily budget only (0.002 HYPE). Rotate by generating a new key, then re-funding. |
+| Verify wallets A/B | `.env.mainnet` | same script | Hold tiny amounts for the first controlled transfer, then get swept. |
+
+`mainnet-wallets.sh` behaves as follows:
+- creates fresh keys with `cast wallet new`
+- prints addresses only
+- refuses to overwrite existing keys
+- hard-fails if any generated address matches a testnet or Anvil key
+- writes the file with mode 600.
+
+It was tested in a scratch directory; those keys were deleted and never funded. **No mainnet keys exist yet.** They are generated at deployment time on purpose, because the cloud container is ephemeral and keys made in advance could be lost along with any funds sent to them.
+
+### 8.5 Recommended HYPE funding
+
+Gas is priced at the live 0.5032 gwei. Gas amounts are live `eth_estimateGas` results or fork measurements.
+
+| Wallet | Covers | Gas | Cost at 0.5 gwei | **Fund** |
+|---|---|---|---|---|
+| Deployer | deploy 1,014,659 + enable WHYPE 47,927 + transferOwnership ≈ 50,000 + sweep 21,000 | 1,133,586 | 0.00057 | **0.0020** (3.5× headroom) |
+| Verify wallet A | wrap 58,459 + approve 54,003 + sweep 21,000, plus **0.001 HYPE wrapped and sent to B (recoverable)** | 133,462 | 0.00007 | **0.0013** |
+| Relayer | first-day sponsorship budget (`DAILY_GAS_BUDGET_WEI`). Verification uses about 3 settles × ≈101k gas ≈ 0.00015 | — | — | **0.0020** |
+| Owner (existing wallet) | `acceptOwnership()` | ≈ 30,000 | 0.000015 | **≥ 0.0001** (if not already held) |
+| **Total** | | | | **≈ 0.0054 → recommend 0.006 HYPE** |
+
+Expected actual spend is about 0.0009 HYPE. The rest stays recoverable: the deployer and wallet A are swept, B's WHYPE is returned, and the relayer keeps unused budget.
+
+### 8.6 Final security and deployment readiness review
+
+| Area | Status |
+|---|---|
+| Contract | Unchanged since the reviewed version. 21/21 Foundry tests. Mainnet opcodes, constructor and `domainSeparator()` verified live. Bytecode-match tooling verified on the fork, with a negative control. |
+| Token | WHYPE verified against official docs and live RPC. Fork-tested 17/17. Upgradeability trust is documented. |
+| Relay controls | Persistent atomic store (27/27). Relay security suites 31/31 on both the memory and Redis stores, stable on fresh chains after fixing two order-dependent test cases (the relay itself was correct). Fails closed without the store or allowlist. **Submissions disabled** (`RELAY_SUBMIT_ENABLED=false`). |
+| E2E | HTTP 8/8. Browser 9/9. Mainnet-fork production rehearsal 8/8. |
+| Deployment safety | The script does a dry run by default, checks chain = 99901, and needs an explicit authorization variable to broadcast. Ownable2Step goes to an owner-held wallet. |
+| Keys | No mainnet keys exist yet. The generator is ready, and the testnet/dev reuse guard is tested. The owner key never enters the environment. |
+| Dependencies | postcss fixed. The remaining advisories are unreachable (§8.2). |
+| UI | Unchanged. No `app/` or `components/` file was modified, and the compiled CSS is byte-identical. |
+| Infrastructure cost | $0: Vercel Hobby, Upstash Free, public RPC. |
+
+**Remaining gaps, accepted for a controlled launch with allowlisted signers but not for an open public relay:**
+- the relayer key is in an env var rather than a KMS
+- the submit endpoint has no authentication beyond the allowlist and limits
+- no independent audit
+- the explorer path format is unverified.
+
+**Not production-ready for open public use.**
+
+**Blocking owner actions:**
+1. Install Upstash (Free) from the Vercel Marketplace.
+2. Choose the owner: your own wallet address, or a Safe and its signers.
+3. Authorize the mainnet deployment and provide about 0.006 HYPE once the addresses are generated.
