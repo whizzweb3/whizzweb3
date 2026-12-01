@@ -42,8 +42,11 @@ export function loadServerConfig() {
   };
   if (!cfg.isLocal) {
     // Fail closed: a real network needs persistent state and a signer allowlist.
-    if (!cfg.store.url || !cfg.store.token) throw new Error("Non-local chain requires UPSTASH_REDIS_REST_URL/TOKEN (persistent relay state)");
     if (!cfg.allowedSigners.length) throw new Error("Non-local chain requires RELAY_ALLOWED_SIGNERS (signer allowlist must stay enabled)");
+    // Temporary allowlisted launch without Redis: per-instance limits only; on-chain nonce/signature
+    // checks still guarantee replay safety, and relayer spend is capped by its (small) balance.
+    const memoryOk = (process.env.RELAY_ALLOW_MEMORY_STORE ?? "") === "true";
+    if ((!cfg.store.url || !cfg.store.token) && !memoryOk) throw new Error("Non-local chain requires UPSTASH_REDIS_REST_URL/TOKEN (persistent relay state)");
   }
   return cfg;
 }
