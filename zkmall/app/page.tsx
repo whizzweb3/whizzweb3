@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { HeroSculpture } from "@/components/HeroSculpture";
 
 const steps = [
   { n: "01", title: "Sign", body: "Your wallet signs a typed EIP-712 intent: token, recipient, amount, nonce and deadline. Nothing is broadcast and no gas is spent." },
@@ -21,7 +20,10 @@ export default function Home() {
               <Link href="#how" className="btn btn-ghost">How it works</Link>
             </div>
           </div>
-          <HeroSculpture />
+          <div className="hero-art reveal">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/hero.webp" alt="ZKmall: a glowing orb held in an open hand" width={1544} height={1019} />
+          </div>
         </div>
       </section>
 

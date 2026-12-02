@@ -173,3 +173,8 @@ input::placeholder { color: #b8aaa3; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .preview-banner { background: var(--peach); color: var(--brown); font-size: 14px; text-align: center; padding: 10px 16px; line-height: 1.4; }
+
+/* Brand artwork */
+.logo-mark { border-radius: 7px; object-fit: cover; display: block; }
+.hero-art { width: 100%; }
+.hero-art img { width: 100%; height: auto; display: block; border-radius: 28px; box-shadow: 0 30px 80px -40px rgba(56, 34, 25, .55); }
