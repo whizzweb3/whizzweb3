@@ -237,7 +237,11 @@ export function SendFlow() {
           <li>Your browser encrypts it to the relay&apos;s key before it leaves your device.</li>
           <li>The relay decrypts, checks and simulates it, then submits it and pays the gas.</li>
         </ol>
-        <p className="note">The relay operator can read your instruction. Settled transfers are public on-chain.</p>
+        <p className="note">
+          <strong>Private in transit.</strong> Your request is encrypted on your device and can only be opened by the ZKmall relay, which must process it to settle your transfer.
+          <br />
+          <strong>Public once settled.</strong> The sender, recipient, token and amount are visible on-chain, like any other Elysium transfer.
+        </p>
       </aside>
     </div>
   );
